@@ -18,7 +18,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final store = await openStore();
   startCapture(store, open: (route) {
-    // 'txn:<id>': a capture notification's payment, in the Entry sheet.
+    // 'txn:<id>': a capture notification's payment, on the Entry screen.
     final ctx = _nav.currentState?.overlay?.context;
     if (ctx == null) return;
     final txn = route.startsWith('txn:') ? store.txn(int.tryParse(route.substring(4)) ?? 0) : null;
@@ -68,17 +68,14 @@ class HisaabApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => StoreScope(
         store: store,
-        // Rebuilds with the store; the themes are cached, so only Glass effects changes them.
-        child: Builder(
-          builder: (c) => MaterialApp(
-            navigatorKey: _nav,
-            title: 'Hisaab',
-            debugShowCheckedModeBanner: false,
-            scrollBehavior: const HisaabScroll(),
-            theme: hisaabTheme(Brightness.light, glass: c.store.glass),
-            darkTheme: hisaabTheme(Brightness.dark, glass: c.store.glass),
-            home: home,
-          ),
+        child: MaterialApp(
+          navigatorKey: _nav,
+          title: 'Hisaab',
+          debugShowCheckedModeBanner: false,
+          scrollBehavior: const HisaabScroll(),
+          theme: hisaabTheme(Brightness.light),
+          darkTheme: hisaabTheme(Brightness.dark),
+          home: home,
         ),
       );
 }

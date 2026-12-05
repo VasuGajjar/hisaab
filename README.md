@@ -15,6 +15,7 @@ Built with Flutter. Android only.
 - **Unreadable SMS.** When Hisaab can't read an SMS, you fill in the details once. It then reads later SMS in the same format.
 - **Daily check-in.** An optional reminder to review the day's payments.
 - **Export and backup.** Export a date range as CSV, or back up and restore the whole ledger as a SQLite file.
+- **Lite look, with statistics.** One ground, one ink, one accent; colour only where it carries data (category dots, chart segments, green for money in). Home shows the month's expense and income with two tabs, Activity and Categories. Analyse holds search, filters (date, category, tags, notes, amount, account) and six views: list, spend per day, money in and out by month, a category pie, category bars and spend by account. Light and dark themes.
 - **Raw SMS retention.** The original SMS text is deleted after 30 days, or straight away if you turn that setting off. Unreadable SMS are kept until you fill them in.
 
 ## Privacy
@@ -43,7 +44,7 @@ flutter run         # on an Android device or emulator
 When the app isn't running on Android (tests, desktop debug runs), a sample inbox in [lib/capture.dart](lib/capture.dart) stands in for the phone's SMS.
 
 > [!WARNING]
-> `integration_test/perf_test.dart` measures frame timings on a real device. When `flutter drive` finishes, it **uninstalls the app, which deletes the ledger**. Back up first (Settings › Back up data) or use a device that doesn't have your data.
+> `integration_test/perf_test.dart` measures frame timings on a real device. When `flutter drive` finishes, it **uninstalls the app, which deletes the ledger**. Back up first (Settings › Back up to a file) or use a device that doesn't have your data.
 
 Release builds are signed with the debug key (see [android/app/build.gradle.kts](android/app/build.gradle.kts)). Set up your own signing key before you distribute an APK.
 
@@ -58,9 +59,9 @@ Release builds are signed with the debug key (see [android/app/build.gradle.kts]
 | [lib/capture.dart](lib/capture.dart) | The `hisaab/capture` platform channel: permissions, inbox, live SMS, notifications, file save and open. Also holds the sample inbox. |
 | [lib/store.dart](lib/store.dart) | SQLite schema and migrations, and the ledger rules: filing, payee rules, duplicates, refunds, own-account transfers, totals, CSV, backup |
 | [lib/data.dart](lib/data.dart) | Categories and the transaction model |
-| [lib/format.dart](lib/format.dart) | en_IN number grouping (₹1,25,000), dates, keypad entry |
-| [lib/theme.dart](lib/theme.dart), [lib/widgets.dart](lib/widgets.dart) | Design tokens, light and dark themes, and shared components (glass surfaces, sheets, receipts, keypad) |
-| [lib/screens/](lib/screens/) | Onboarding, Home, Settings, and the Entry sheet (capture, edit, manual add, review queue) |
+| [lib/format.dart](lib/format.dart) | en_IN number grouping (₹1,25,000), dates, typed amounts |
+| [lib/theme.dart](lib/theme.dart), [lib/widgets.dart](lib/widgets.dart) | Design tokens, light and dark themes, and shared components (rows, chips, tabs, sheets, SMS cards, charts) |
+| [lib/screens/](lib/screens/) | Onboarding, Home, Analyse, Settings, and the Entry screen (capture, edit, add, review queue) |
 | [android/app/src/main/kotlin/](android/app/src/main/kotlin/) | `MainActivity` (channel), `SmsReceiver`, `Notices` (capture notifications), `Reminder` (daily check-in) |
 | [test/](test/) | Unit and widget tests |
 

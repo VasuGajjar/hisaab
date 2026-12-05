@@ -32,13 +32,9 @@ Future<void> exportCsv(BuildContext context) async {
     saveText: 'Export',
   );
   if (range == null || !context.mounted) return;
-  await saveCsv(context, range.start, dayStart(range.end).add(const Duration(days: 1)));
-}
-
-/// Saves [from, to) as CSV where the user chooses; [where] narrows the rows.
-Future<void> saveCsv(BuildContext context, DateTime from, DateTime to, {bool Function(Txn)? where}) async {
-  final name = 'hisaab-${_ymd(from)}-to-${_ymd(DateTime(to.year, to.month, to.day - 1))}.csv';
-  final ok = await saveFile(name, utf8.encode(context.store.csv(from, to, where: where)));
+  final name = 'hisaab-${_ymd(range.start)}-to-${_ymd(range.end)}.csv';
+  final csv = s.csv(range.start, dayStart(range.end).add(const Duration(days: 1)));
+  final ok = await saveFile(name, utf8.encode(csv));
   if (context.mounted) toast(context, ok ? 'Saved $name' : 'Not saved');
 }
 
@@ -62,8 +58,10 @@ Future<void> importBackup(BuildContext context) async {
     final sure = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('Import a backup?'),
-        content: const Text("Everything on this phone is replaced with what's in the backup. Back up first to keep it."),
+        title: const Text('Import a backup?', style: T.h),
+        content: const Text(
+          "Everything on this phone is replaced with what's in the backup. Back up first to keep it.",
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
           TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Choose file')),
@@ -95,63 +93,77 @@ Future<void> importBackup(BuildContext context) async {
   Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const HomeScreen()), (_) => false);
 }
 
-Widget _catDot(BuildContext context, Cat c, {double size = 32}) => Container(
-  width: size,
-  height: size,
-  decoration: BoxDecoration(color: c.of(context).cc, shape: BoxShape.circle),
-  child: Icon(c.icon, size: size * .56, color: c.of(context).con),
+/// Rows on one card, a hairline between each.
+Widget _group(List<Widget> rows) => HCard(
+  child: Column(
+    children: [
+      for (final (i, r) in rows.indexed) ...[if (i > 0) const LiDivider(), r],
+    ],
+  ),
 );
 
-/// Pushed from Home's app bar.
+/// A text action in a row: Delete, Forget.
+Widget _rowAction(
+  BuildContext context,
+  String label,
+  VoidCallback onTap, {
+  String? semanticLabel,
+  bool danger = true,
+}) =>
+    // Its own node: inside a tappable row it would merge into the row's label.
+    Semantics(
+      container: true,
+      label: semanticLabel,
+      excludeSemantics: semanticLabel != null,
+      button: true,
+      onTap: semanticLabel == null ? null : onTap,
+      child: TextButton(
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+          foregroundColor: danger ? context.hc.up : context.hc.accent,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+        child: Text(label),
+      ),
+    );
+
+/// Pushed from Home's bar.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final s = context.store, at = s.reminderAt, accounts = s.accounts;
-    final (ruleCount, ruleExample) = s.rules;
-    const chevron = Icon(Icons.chevron_right_rounded);
+    final s = context.store, at = s.reminderAt;
+    final banks = s.allAccounts.map((a) => a.bank).toSet();
     void go(Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
-    Li link(IconData icon, String title, String sub, VoidCallback onTap, {bool mono = false}) =>
-        Li(icon: icon, title: title, sub: sub, subMono: mono, trailing: chevron, onTap: onTap);
-    Li toggle(IconData icon, String title, String sub, bool v, ValueChanged<bool> set, {VoidCallback? onTap}) => Li(
-      icon: icon,
+    Li link(String title, String? value, VoidCallback onTap) => Li(
       title: title,
-      sub: sub,
-      padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
-      onTap: onTap ?? () => set(!v),
-      trailing: HSwitch(value: v, onChanged: set),
+      value: value,
+      trailing: chevron,
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
     );
-    // A section: its label, then its rows on one glass card.
-    List<Widget> section(String label, List<Widget> rows, {double top = 14}) => [
-      Padding(
-        padding: EdgeInsets.fromLTRB(4, top, 4, 6),
-        child: Text(
-          label,
-          style: T.b.copyWith(fontWeight: FontWeight.w600, color: context.cs.primary),
-        ),
-      ),
-      HCard(
-        child: Column(
-          children: [
-            for (final (i, r) in rows.indexed) ...[if (i > 0) const LiDivider(), r],
-          ],
-        ),
-      ),
-    ];
 
-    return GlassPage(
-      bar: const TopBar('Settings', leading: BackBtn()),
-      body: (c, top) => ListView(
-        padding: EdgeInsets.fromLTRB(16, top, 16, 24 + MediaQuery.paddingOf(c).bottom),
+    return LitePage(
+      bar: const NavBar(title: 'Settings', leading: BackBtn()),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(24, 0, 24, 32 + MediaQuery.paddingOf(context).bottom),
         children: [
-          ...section('Daily check-in', top: 4, [
-            toggle(
-              Icons.schedule_rounded,
-              'Reminder time',
-              '${time12(DateTime(2026, 1, 1, at.hour, at.minute))}, every day',
-              s.reminderOn,
-              (v) async {
+          const SecLabel('Organise', top: 8),
+          _group([
+            link('Categories', '${cats.length}', () => go(const CategoriesScreen())),
+            link('Tags', '${s.tagsInUse.length}', () => go(const TagsScreen())),
+            link('Remembered payees', '${s.ruleCount}', () => go(const RulesScreen())),
+            link('Accounts', [...banks, 'Cash'].join(' · '), () => go(const OwnAccountsScreen())),
+          ]),
+          const SecLabel('Capture'),
+          _group([
+            SwitchRow(
+              title: 'Daily reminder',
+              sub: '${time12(DateTime(2026, 1, 1, at.hour, at.minute))} · tap to change',
+              value: s.reminderOn,
+              onChanged: (v) async {
                 if (v && !await requestNotificationPermission()) {
                   if (context.mounted) toast(context, 'Allow notifications for Hisaab in Android settings first.');
                   return;
@@ -167,155 +179,129 @@ class SettingsScreen extends StatelessWidget {
                 if (t != null) s.reminderAt = t;
               },
             ),
+            SwitchRow(
+              title: 'Auto-file known payees',
+              sub: '0 taps, with Undo',
+              value: s.autoFile,
+              onChanged: (v) => s.autoFile = v,
+            ),
+            SwitchRow(
+              title: 'Keep raw SMS',
+              sub: '30 days, then deleted',
+              value: s.keepRaw,
+              onChanged: (v) => s.keepRaw = v,
+            ),
+            link('Banks & SMS formats', '${s.banksOn} banks', () => go(const BanksScreen())),
           ]),
-          ...section('Capture', [
-            link(
-              Icons.account_balance_outlined,
-              'Banks',
-              [...accounts, '${s.banksOn} banks read'].join(' · '),
-              () => go(const BanksScreen()),
-              mono: true,
-            ),
-            toggle(
-              Icons.push_pin_outlined,
-              'Auto-file remembered payees',
-              '0 taps; you get “Filed · Undo” instead',
-              s.autoFile,
-              (v) => s.autoFile = v,
-            ),
+          const SecLabel('Data'),
+          _group([
+            link('Export CSV', null, () => exportCsv(context)),
+            link('Back up to a file', 'everything', () => backupData(context)),
+            link('Import a backup', null, () => importBackup(context)),
+            link('On this phone only', null, () => go(const PrivacyScreen())),
           ]),
-          ...section('Display', [
-            toggle(
-              Icons.blur_on_rounded,
-              'Glass effects',
-              'Off = solid surfaces, easier on older phones',
-              s.glass,
-              (v) => s.glass = v,
-            ),
-          ]),
-          ...section('Data & privacy', [
-            link(
-              Icons.shield_outlined,
-              'On this phone only',
-              'No account, no server, no internet permission',
-              () => go(const PrivacyScreen()),
-            ),
-            toggle(
-              Icons.receipt_long_outlined,
-              'Keep raw SMS for 30 days',
-              'Unreadable ones stay until you fill them in',
-              s.keepRaw,
-              (v) => s.keepRaw = v,
-            ),
-            link(
-              Icons.backup_outlined,
-              'Back up data',
-              'Everything in one file · keep it off this phone',
-              () => backupData(context),
-            ),
-            link(
-              Icons.settings_backup_restore_rounded,
-              'Import backup',
-              'Replaces what is on this phone',
-              () => importBackup(context),
-            ),
-            link(Icons.download_rounded, 'Export CSV', 'Pick a range · save it as a file', () => exportCsv(context)),
-          ]),
-          ...section('Organise', [
-            link(
-              Icons.grid_view_rounded,
-              'Categories',
-              '${cats.length} · rename, reorder, add, delete',
-              () => go(const CategoriesScreen()),
-            ),
-            link(
-              Icons.push_pin_outlined,
-              'Merchant rules',
-              ruleExample == null ? 'None yet · “Remember” on a payee adds one' : '$ruleCount · e.g. $ruleExample',
-              () => go(const RulesScreen()),
-            ),
-            link(
-              Icons.swap_horiz_rounded,
-              'Own accounts',
-              'Transfers between them are never spend',
-              () => go(const OwnAccountsScreen()),
-            ),
-          ]),
+          const Note(
+            'Everything stays on this phone. No account needed.',
+            padding: EdgeInsets.fromLTRB(4, 12, 4, 0),
+            faint: true,
+          ),
         ],
       ),
     );
   }
 }
 
-/// A settings sub-page: back arrow, title, scrolling body.
+/// A settings sub-page: back, title, an optional action, scrolling body.
 class _Page extends StatelessWidget {
-  const _Page(this.title, this.children);
+  const _Page(this.title, this.children, {this.action});
   final String title;
   final List<Widget> children;
+  final (String, VoidCallback)? action;
 
   @override
-  Widget build(BuildContext context) => GlassPage(
-    bar: TopBar(title, small: true, leading: const BackBtn()),
-    body: (c, top) => ListView(
-      padding: EdgeInsets.only(top: top, bottom: 24 + MediaQuery.paddingOf(c).bottom),
+  Widget build(BuildContext context) => LitePage(
+    bar: NavBar(
+      title: title,
+      leading: const BackBtn(),
+      actions: [if (action case (final l, final f)) BarAction(l, onPressed: f)],
+    ),
+    body: ListView(
+      padding: EdgeInsets.fromLTRB(24, 0, 24, 32 + MediaQuery.paddingOf(context).bottom),
       children: children,
     ),
   );
 }
 
-Widget _note(BuildContext context, String text) => Padding(
-  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-  child: Text(text, style: T.b.copyWith(color: context.hc.muted)),
-);
-
 // ---------------------------------------------------------------------------
-// Banks
+// Banks & learned formats
 
 class BanksScreen extends StatelessWidget {
   const BanksScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final s = context.store;
-    return _Page('Banks', [
-      _note(
-        context,
-        'An SMS is read when its sender ID or its text names one of these banks, like JD-AXISBK or “…your Axis Bank a/c”, and it reads as a payment. Everything else is dropped and never stored.',
-      ),
-      for (final b in s.bankList)
-        Li(
-          icon: b.bank.dupOnly ? Icons.content_copy_rounded : Icons.account_balance_outlined,
-          title: b.bank.name,
-          sub: b.bank.dupOnly
-              ? 'Only used to spot duplicates'
-              : b.accounts.isNotEmpty
-              ? b.accounts.map((l) => '••$l').join(' · ')
-              : b.added
-              ? 'Known by ${b.bank.words.join(', ')}'
-              : 'No SMS seen yet',
-          subMono: b.accounts.isNotEmpty,
-          onTap: () => s.setBankOn(b.bank.name, !b.on),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (b.added)
-                IconButton(
-                  tooltip: 'Remove ${b.bank.name}',
-                  onPressed: () => s.removeBank(b.bank.name),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              HSwitch(value: b.on, onChanged: (v) => s.setBankOn(b.bank.name, v)),
-            ],
-          ),
+    final s = context.store, formats = s.learnedFormats;
+    return _Page(
+      'Banks & SMS formats',
+      action: ('Add', () => addBank(context)),
+      [
+        const Note(
+          'An SMS is read when its sender ID or text names one of these banks, like JD-AXISBK or “…your Axis Bank a/c”, '
+          'and it reads as a payment. Everything else is dropped and never stored.',
         ),
-      Li(
-        icon: Icons.add_rounded,
-        title: 'Add a bank',
-        sub: 'One not on this list',
-        titleStyle: TextStyle(fontWeight: FontWeight.w600, color: context.cs.primary),
-        onTap: () => addBank(context),
-      ),
-    ]);
+        const SecLabel('Banks', top: 8),
+        _group([
+          for (final b in s.bankList)
+            Li(
+              title: b.bank.name,
+              sub: b.bank.dupOnly
+                  ? 'Only used to spot duplicates'
+                  : b.accounts.isNotEmpty
+                  ? b.accounts.map((l) => '••$l').join(' · ')
+                  : b.added
+                  ? 'Known by ${b.bank.words.join(', ')}'
+                  : 'No SMS seen yet',
+              subMono: b.accounts.isNotEmpty,
+              padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+              onTap: () => s.setBankOn(b.bank.name, !b.on),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (b.added)
+                    _rowAction(
+                      context,
+                      'Remove',
+                      () => s.removeBank(b.bank.name),
+                      semanticLabel: 'Remove ${b.bank.name}',
+                    ),
+                  HSwitch(value: b.on, onChanged: (v) => s.setBankOn(b.bank.name, v)),
+                ],
+              ),
+            ),
+        ]),
+        const SecLabel('Learned formats'),
+        if (formats.isEmpty)
+          const Note(
+            "None yet. When you fill in an SMS Hisaab couldn't read, it can learn that format and read the next ones by itself.",
+          )
+        else
+          _group([
+            for (final f in formats)
+              Li(
+                title: '${f.inflow ? 'Money in from' : 'Paid to'} ${f.name}',
+                sub: f.shape,
+                subMono: true,
+                padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+                trailing: _rowAction(
+                  context,
+                  'Forget',
+                  () => s.forgetFormat(f.shape),
+                  semanticLabel: 'Forget format for ${f.name}',
+                ),
+              ),
+          ]),
+      ],
+    );
   }
 }
 
@@ -334,6 +320,7 @@ Future<void> addBank(BuildContext context) async {
   s.addBank(v[0], v[1].isEmpty ? v[0] : v[1]);
   if (context.mounted) toast(context, 'SMS naming ${v[0]} will be read');
 }
+
 // ---------------------------------------------------------------------------
 // On this phone only
 
@@ -343,51 +330,44 @@ class PrivacyScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.store, n = s.counts;
-    Widget point(IconData icon, String title, String text) => Li(icon: icon, title: title, sub: text);
     return _Page('On this phone only', [
-      point(
-        Icons.cloud_off_outlined,
-        'No internet permission',
-        "The installed app can't reach the internet, so nothing can be uploaded.",
-      ),
-      point(Icons.person_off_outlined, 'No account, no server', 'Everything is one database on this phone.'),
-      point(
-        Icons.backup_outlined,
-        'No cloud backup',
-        'Android backup is off for Hisaab, so nothing is copied to Google Drive, and uninstalling deletes '
-            'everything. Back up data to a file to keep a copy.',
-      ),
-      point(
-        Icons.sms_outlined,
-        'Only bank payment SMS are kept',
-        'Each SMS with an amount is checked for a bank name; anything else is dropped and never stored. OTPs are skipped.',
-      ),
-      point(
-        Icons.receipt_long_outlined,
-        s.keepRaw ? 'Raw SMS kept for 30 days' : 'Raw SMS not kept',
-        'Unreadable ones stay until you fill them in.',
-      ),
+      const SizedBox(height: 8),
+      _group([
+        const Li(
+          title: 'No internet permission',
+          sub: "The installed app can't reach the internet, so nothing can be uploaded.",
+        ),
+        const Li(title: 'No account, no server', sub: 'Everything is one database on this phone.'),
+        const Li(
+          title: 'No cloud backup',
+          sub:
+              'Android backup is off for Hisaab, so nothing is copied to Google Drive, and uninstalling deletes '
+              'everything. Back up to a file to keep a copy.',
+        ),
+        const Li(
+          title: 'Only bank payment SMS are kept',
+          sub:
+              'Each SMS with an amount is checked for a bank name; anything else is dropped and never stored. OTPs are skipped.',
+        ),
+        Li(
+          title: s.keepRaw ? 'Raw SMS kept for 30 days' : 'Raw SMS not kept',
+          sub: 'Unreadable ones stay until you fill them in.',
+        ),
+      ]),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-        child: HCard(
-          padding: const EdgeInsets.all(16),
-          child: Text(
-            'Stored now: ${_plural(n.txns, 'transaction')} · ${_plural(n.sms, 'raw SMS')} · ${_plural(n.payees, 'payee')}'
-                .replaceAll('raw SMSs', 'raw SMS'),
-            style: T.b.merge(T.num),
-          ),
+        padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
+        child: Text(
+          'Stored now: ${_plural(n.txns, 'transaction')} · ${_plural(n.sms, 'raw SMS')} · ${_plural(n.payees, 'payee')}'
+              .replaceAll('raw SMSs', 'raw SMS'),
+          style: T.s.merge(T.num).copyWith(color: context.hc.muted),
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-        child: OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: context.cs.error,
-            side: BorderSide(color: context.cs.error),
-          ),
+        padding: const EdgeInsets.only(top: 20),
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(foregroundColor: context.hc.up),
           onPressed: () => _wipe(context),
-          icon: const Icon(Icons.delete_forever_outlined),
-          label: const Text('Delete all data'),
+          child: const Text('Delete all data'),
         ),
       ),
     ]);
@@ -398,15 +378,15 @@ class PrivacyScreen extends StatelessWidget {
     final sure = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('Delete all data?'),
+        title: const Text('Delete all data?', style: T.h),
         content: const Text(
-          "Every transaction, rule, category change and setting is deleted from this phone. It can't be undone; back up data first to keep a copy.",
+          "Every transaction, rule, category change and setting is deleted from this phone. It can't be undone; back up first to keep a copy.",
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
           TextButton(
             onPressed: () => Navigator.pop(d, true),
-            style: TextButton.styleFrom(foregroundColor: Theme.of(d).colorScheme.error),
+            style: TextButton.styleFrom(foregroundColor: d.hc.up),
             child: const Text('Delete'),
           ),
         ],
@@ -426,51 +406,91 @@ class CategoriesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = context.store, list = cats;
-    return GlassPage(
-      bar: const TopBar('Categories', small: true, leading: BackBtn()),
-      body: (c, top) => ReorderableListView.builder(
-        header: _note(context, 'Tap to rename or delete. Drag the handle to reorder; the grid follows this order.'),
+    final hc = context.hc, s = context.store, list = cats;
+    BorderRadius corners(int i) => BorderRadius.vertical(
+      top: Radius.circular(i == 0 ? 18 : 0),
+      bottom: Radius.circular(i == list.length - 1 ? 18 : 0),
+    );
+    return LitePage(
+      bar: NavBar(
+        title: 'Categories',
+        leading: const BackBtn(),
+        actions: [BarAction('Add', onPressed: () => editCategory(context, null))],
+      ),
+      body: ReorderableListView.builder(
+        header: const Note('Drag to reorder. The order sets the picker on the add screen.'),
+        footer: const Note(
+          'Deleting a category moves its payments to one you pick.',
+          padding: EdgeInsets.fromLTRB(4, 12, 4, 0),
+          faint: true,
+        ),
         buildDefaultDragHandles: false,
-        padding: EdgeInsets.only(top: top, bottom: 96),
+        padding: EdgeInsets.fromLTRB(24, 0, 24, 32 + MediaQuery.paddingOf(context).bottom),
         itemCount: list.length,
         onReorderItem: (from, to) => s.moveCat(list[from], to),
+        proxyDecorator: (child, _, _) => Material(
+          color: hc.card,
+          elevation: 6,
+          shadowColor: const Color(0x33000000),
+          borderRadius: BorderRadius.circular(14),
+          child: child,
+        ),
         itemBuilder: (_, i) {
-          final c = list[i];
+          final c = list[i], use = s.catUsage(c);
           return Material(
             key: ValueKey(c.key),
-            type: MaterialType.transparency,
-            child: Li(
-              leading: _catDot(context, c),
-              title: c.full,
-              sub: c.short == c.full ? null : 'Shown as “${c.short}” in the grid',
-              onTap: () => editCategory(context, c),
-              trailing: ReorderableDragStartListener(
-                index: i,
-                child: Semantics(
-                  label: 'Reorder ${c.full}',
-                  child: const SizedBox.square(dimension: 48, child: Icon(Icons.drag_handle_rounded)),
+            color: hc.card,
+            borderRadius: corners(i),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                Li(
+                  leading: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 8,
+                    children: [
+                      ReorderableDragStartListener(
+                        index: i,
+                        child: Semantics(
+                          label: 'Reorder ${c.full}',
+                          child: SizedBox(
+                            width: 28,
+                            height: 44,
+                            child: Icon(Icons.drag_indicator_rounded, size: 18, color: hc.faint),
+                          ),
+                        ),
+                      ),
+                      Dot(c.of(context)),
+                    ],
+                  ),
+                  title: c.full,
+                  value: _plural(use.payments, 'payment'),
+                  padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
+                  onTap: () => editCategory(context, c),
+                  trailing: chevron,
                 ),
-              ),
+                if (i < list.length - 1) const Divider(indent: 16, endIndent: 16),
+              ],
             ),
           );
         },
       ),
-      fab: GlassFab(onPressed: () => editCategory(context, null), icon: Icons.add_rounded, label: 'New category'),
     );
   }
 }
 
-/// Adds a category ([c] null) or edits one: name, colour, icon.
+/// Adds a category ([c] null) or edits one: name and colour.
 Future<void> editCategory(BuildContext context, Cat? c) {
-  final look = c == null ? ('other', 'grid') : context.store.catLook(c);
-  return showHSheet<void>(context, (_) => _CatEditor(c, look.$1, look.$2));
+  final style = c == null ? 'other' : context.store.catStyle(c);
+  return showHSheet<void>(context, (_) => _CatEditor(c, style));
 }
 
 class _CatEditor extends StatefulWidget {
-  const _CatEditor(this.cat, this.style, this.icon);
+  const _CatEditor(this.cat, this.style);
   final Cat? cat;
-  final String style, icon;
+
+  /// The built-in category whose colour it uses.
+  final String style;
 
   @override
   State<_CatEditor> createState() => _CatEditorState();
@@ -479,7 +499,6 @@ class _CatEditor extends StatefulWidget {
 class _CatEditorState extends State<_CatEditor> {
   late final _name = TextEditingController(text: widget.cat?.full);
   late Cat _style = builtInCats.firstWhere((c) => c.key == widget.style, orElse: () => other);
-  late String _icon = widget.icon;
 
   @override
   void dispose() {
@@ -496,7 +515,7 @@ class _CatEditorState extends State<_CatEditor> {
       context: context,
       builder: (d) => StatefulBuilder(
         builder: (d, set) => AlertDialog(
-          title: Text('Delete ${c.full}?'),
+          title: Text('Delete ${c.full}?', style: T.h),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -523,7 +542,7 @@ class _CatEditorState extends State<_CatEditor> {
             TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
             TextButton(
               onPressed: () => Navigator.pop(d, true),
-              style: TextButton.styleFrom(foregroundColor: Theme.of(d).colorScheme.error),
+              style: TextButton.styleFrom(foregroundColor: d.hc.up),
               child: const Text('Delete'),
             ),
           ],
@@ -538,7 +557,7 @@ class _CatEditorState extends State<_CatEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.cs, s = context.store;
+    final hc = context.hc, s = context.store;
     Widget pick(bool on, String label, Widget child, VoidCallback onTap) => Semantics(
       button: true,
       selected: on,
@@ -553,100 +572,119 @@ class _CatEditorState extends State<_CatEditor> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: on ? cs.primary : Colors.transparent, width: 2),
+            border: Border.all(color: on ? hc.ink : Colors.transparent, width: 2),
           ),
           child: child,
         ),
       ),
     );
-    final cc = _style.of(context);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 12,
-        children: [
-          Text(widget.cat == null ? 'New category' : 'Edit category', style: T.tl),
-          TextField(
-            controller: _name,
-            autofocus: widget.cat == null,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Name', hintText: 'e.g. Pets'),
-          ),
-          const Eyebrow('Colour'),
-          Wrap(
-            spacing: 4,
-            runSpacing: 4,
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 14,
             children: [
-              for (final b in builtInCats)
-                pick(
-                  b == _style,
-                  '${b.full} colour',
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(color: b.of(context).cs, shape: BoxShape.circle),
+              Text(widget.cat == null ? 'New category' : 'Edit category', style: T.h),
+              TextField(
+                controller: _name,
+                autofocus: widget.cat == null,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: 'Name', hintText: 'e.g. Pets'),
+              ),
+              const Eyebrow('Colour'),
+              Wrap(
+                spacing: 2,
+                runSpacing: 2,
+                children: [
+                  for (final b in builtInCats)
+                    pick(
+                      b == _style,
+                      '${b.full} colour',
+                      Dot(b.of(context), size: 24),
+                      () => setState(() => _style = b),
+                    ),
+                ],
+              ),
+              Row(
+                spacing: 8,
+                children: [
+                  if (widget.cat != null && widget.cat!.key != 'other')
+                    TextButton(
+                      onPressed: _delete,
+                      style: TextButton.styleFrom(foregroundColor: hc.up),
+                      child: const Text('Delete'),
+                    ),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: TextButton.styleFrom(foregroundColor: hc.muted),
+                    child: const Text('Cancel'),
                   ),
-                  () => setState(() => _style = b),
-                ),
-            ],
-          ),
-          const Eyebrow('Icon'),
-          Wrap(
-            spacing: 4,
-            runSpacing: 4,
-            children: [
-              for (final MapEntry(key: name, value: icon) in catIcons.entries)
-                pick(
-                  name == _icon,
-                  '$name icon',
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(color: name == _icon ? cc.cc : null, shape: BoxShape.circle),
-                    child: Icon(icon, size: 20, color: name == _icon ? cc.con : cs.onSurfaceVariant),
+                  ListenableBuilder(
+                    listenable: _name,
+                    builder: (_, _) => FilledButton(
+                      onPressed: _name.text.trim().isEmpty
+                          ? null
+                          : () {
+                              s.saveCat(key: widget.cat?.key, name: _name.text, style: _style);
+                              Navigator.pop(context);
+                            },
+                      child: const Text('Save'),
+                    ),
                   ),
-                  () => setState(() => _icon = name),
-                ),
-            ],
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            spacing: 8,
-            children: [
-              if (widget.cat != null && widget.cat!.key != 'other') ...[
-                TextButton.icon(
-                  onPressed: _delete,
-                  style: TextButton.styleFrom(foregroundColor: cs.error),
-                  icon: const Icon(Icons.delete_outline_rounded),
-                  label: const Text('Delete'),
-                ),
-                const Spacer(),
-              ],
-              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-              ListenableBuilder(
-                listenable: _name,
-                builder: (_, _) => FilledButton(
-                  onPressed: _name.text.trim().isEmpty
-                      ? null
-                      : () {
-                          s.saveCat(key: widget.cat?.key, name: _name.text, style: _style, icon: _icon);
-                          Navigator.pop(context);
-                        },
-                  child: const Text('Save'),
-                ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
 // ---------------------------------------------------------------------------
-// Merchant rules
+// Tags
+
+class TagsScreen extends StatelessWidget {
+  const TagsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.store, tags = s.tagCounts;
+    return _Page('Tags', [
+      const Note('Tap a tag to rename it. New tags are added on a payment, under Tags.'),
+      if (tags.isEmpty)
+        const EmptyState(
+          title: 'No tags yet',
+          text: 'Tag payments like #office or #trip-goa to find and total them later.',
+        )
+      else
+        _group([
+          for (final (tag, n) in tags)
+            Li(
+              title: '#$tag',
+              value: _plural(n, 'payment'),
+              padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+              onTap: () async {
+                final v = await askText(context, 'Rename #$tag', [('Tag', tag)], action: 'Save', initial: [tag]);
+                if (v != null) s.renameTag(tag, v.first);
+              },
+              trailing: _rowAction(context, 'Delete', () {
+                s.deleteTag(tag);
+                toast(context, '#$tag taken off ${_plural(n, 'payment')}');
+              }, semanticLabel: 'Delete tag $tag'),
+            ),
+        ]),
+    ]);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Remembered payees
 
 class RulesScreen extends StatelessWidget {
   const RulesScreen({super.key});
@@ -654,91 +692,88 @@ class RulesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.store, rules = s.rulesList;
-    return _Page('Merchant rules', [
-      _note(
-        context,
+    return _Page('Remembered payees', [
+      Note(
         s.autoFile
             ? 'Payments to these payees are filed with no tap (Auto-file is on).'
             : 'Payments to these payees offer their category as the 1-tap choice.',
       ),
       if (rules.isEmpty)
         const EmptyState(
-          art: SizedBox.shrink(),
           title: 'No rules yet',
           text: 'Leave “Remember” on when you file a payment and its payee shows up here.',
-        ),
-      for (final r in rules)
-        Li(
-          leading: _catDot(context, r.cat),
-          title: r.name,
-          sub: '→ ${r.cat.full} · ${_plural(r.count, 'payment')}',
-          onTap: () async {
-            final c = await pickCategory(context, selected: r.cat);
-            if (c != null) s.setRule(r.id, c);
-          },
-          trailing: IconButton(
-            tooltip: 'Forget rule',
-            onPressed: () => s.setRule(r.id, null),
-            icon: const Icon(Icons.close_rounded),
-          ),
-        ),
+        )
+      else
+        _group([
+          for (final r in rules)
+            Li(
+              leading: Dot(r.cat.of(context)),
+              title: r.name,
+              sub: '→ ${r.cat.full} · ${_plural(r.count, 'payment')}',
+              padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+              onTap: () async {
+                final c = await pickCategory(context, selected: r.cat);
+                if (c != null) s.setRule(r.id, c);
+              },
+              trailing: _rowAction(context, 'Forget', () => s.setRule(r.id, null), semanticLabel: 'Forget rule'),
+            ),
+        ]),
     ]);
   }
 }
 
 // ---------------------------------------------------------------------------
-// Own accounts
+// Accounts
 
 class OwnAccountsScreen extends StatelessWidget {
   const OwnAccountsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final s = context.store, accounts = s.allAccounts, mine = s.payees(own: true);
-    return _Page('Own accounts', [
-      _note(context, 'Money moving between these is a transfer: never spend, never income.'),
-      const SecLabel('Bank accounts'),
-      for (final a in accounts)
-        Li(
-          icon: Icons.account_balance_outlined,
-          title: a.alias.isEmpty ? '${a.bank} ••${a.last4}' : a.alias,
-          titleStyle: a.alias.isEmpty ? T.mono : null,
-          sub: a.alias.isEmpty ? null : '${a.bank} ••${a.last4}',
-          subMono: true,
-          onTap: () => _rename(context, a),
-          trailing: IconButton(
-            tooltip: a.alias.isEmpty ? 'Name it' : 'Rename',
-            onPressed: () => _rename(context, a),
-            icon: const Icon(Icons.edit_outlined),
+    final hc = context.hc, s = context.store, accounts = s.allAccounts, mine = s.payees(own: true);
+    final add = TextStyle(fontWeight: FontWeight.w600, color: hc.accent);
+    return _Page('Accounts', [
+      const Note('Money moving between your own accounts is a transfer: never spend, never income.'),
+      const SecLabel('Bank accounts', top: 8),
+      _group([
+        for (final a in accounts)
+          Li(
+            title: a.alias.isEmpty ? '${a.bank} ••${a.last4}' : a.alias,
+            sub: a.alias.isEmpty ? null : '${a.bank} ••${a.last4}',
+            subMono: true,
+            padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+            onTap: () => _rename(context, a),
+            trailing: _rowAction(
+              context,
+              a.alias.isEmpty ? 'Name it' : 'Rename',
+              () => _rename(context, a),
+              danger: false,
+            ),
           ),
+        Li(
+          title: 'Add an account',
+          sub: 'One with no SMS here: another bank, a wallet',
+          titleStyle: add,
+          onTap: () => _addAccount(context),
         ),
-      Li(
-        icon: Icons.add_rounded,
-        title: 'Add an account',
-        sub: 'One with no SMS here: another bank, a wallet',
-        titleStyle: TextStyle(fontWeight: FontWeight.w600, color: context.cs.primary),
-        onTap: () => _addAccount(context),
-      ),
+      ]),
       const SecLabel('Your UPI IDs'),
-      for (final p in mine)
-        Li(
-          icon: Icons.person_outline_rounded,
-          title: p.name,
-          sub: p.key.startsWith('name:') ? 'By name in the SMS' : p.key,
-          subMono: !p.key.startsWith('name:'),
-          trailing: IconButton(
-            tooltip: 'Not me',
-            onPressed: () => s.setOwnPayee(p.id, false),
-            icon: const Icon(Icons.close_rounded),
+      _group([
+        for (final p in mine)
+          Li(
+            title: p.name,
+            sub: p.key.startsWith('name:') ? 'By name in the SMS' : p.key,
+            subMono: !p.key.startsWith('name:'),
+            padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+            trailing: _rowAction(context, 'Not me', () => s.setOwnPayee(p.id, false)),
           ),
+        Li(
+          title: 'Mark a payee as you',
+          sub: 'e.g. your own UPI ID in another app',
+          titleStyle: add,
+          onTap: () => _pickPayee(context),
         ),
-      Li(
-        icon: Icons.add_rounded,
-        title: 'Mark a payee as you',
-        sub: 'e.g. your own UPI ID in another app',
-        titleStyle: TextStyle(fontWeight: FontWeight.w600, color: context.cs.primary),
-        onTap: () => _pickPayee(context),
-      ),
+      ]),
     ]);
   }
 
@@ -781,17 +816,18 @@ class OwnAccountsScreen extends StatelessWidget {
         maxChildSize: .95,
         builder: (_, scroll) => ListView(
           controller: scroll,
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
           children: [
             const Padding(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Text('Which payee is you?', style: T.tl),
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text('Which payee is you?', style: T.h),
             ),
-            if (list.isEmpty) _note(c, 'No payees yet.'),
+            if (list.isEmpty) const Note('No payees yet.'),
             for (final p in list)
               Li(
-                icon: Icons.person_outline_rounded,
                 title: p.name,
                 sub: '${p.key.startsWith('name:') ? 'By name' : p.key} · ${_plural(p.count, 'payment')}',
+                padding: const EdgeInsets.symmetric(vertical: 4),
                 onTap: () => Navigator.pop(c, p.id),
               ),
           ],

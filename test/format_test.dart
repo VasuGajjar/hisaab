@@ -21,20 +21,16 @@ void main() {
     expect(smsDate(t), '08-11-26');
   });
 
-  test('keypad', () {
-    String type(String keys) => keys.split('').fold('', keypadInput);
-    expect(type('120'), '120');
-    expect(type('0012'), '12');
-    expect(type('.5'), '0.5');
-    expect(type('12.345'), '12.34');
-    expect(type('1.2.3'), '1.23');
-    expect(type('12345678'), '1234567');
-    expect(keypadInput('12', '⌫'), '1');
-    expect(keypadInput('', '⌫'), '');
-    expect(keypadInput('12.5', 'C'), '');
-    expect(keypadPaise(''), 0);
-    expect(keypadPaise('120'), 12000);
-    expect(keypadPaise('12.5'), 1250);
-    expect(keypadPaise('12.'), 1200);
+  test('typed amounts', () {
+    for (final ok in ['', '0', '120', '.5', '12.', '12.34', '1234567']) {
+      expect(amountOk(ok), isTrue, reason: ok);
+    }
+    for (final bad in ['012', '12.345', '1.2.3', '12345678', '1,200', '-5']) {
+      expect(amountOk(bad), isFalse, reason: bad);
+    }
+    expect(amountPaise(''), 0);
+    expect(amountPaise('120'), 12000);
+    expect(amountPaise('12.5'), 1250);
+    expect(amountPaise('12.'), 1200);
   });
 }

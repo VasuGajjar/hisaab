@@ -169,10 +169,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               ReceiptHead(
                                 'SMS · VM-HDFCBK',
                                 trailing: Text('DEBIT',
-                                    style: T.monoS.copyWith(letterSpacing: .8, fontWeight: FontWeight.w500, color: hc.paperMuted)),
+                                    style: T.monoS.copyWith(letterSpacing: .8, fontWeight: FontWeight.w500, color: hc.muted)),
                               ),
                               const Text('−₹450.00', style: TextStyle(fontSize: 26, height: 32 / 26, fontWeight: FontWeight.w500)),
-                              Text('to swiggy@icici · 1:42 pm', style: T.monoS.copyWith(color: hc.paperMuted)),
+                              Text('to swiggy@icici · 1:42 pm', style: T.monoS.copyWith(color: hc.muted)),
                             ],
                           ),
                         ),
@@ -212,7 +212,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         TextButton(onPressed: () => importBackup(context), child: const Text('Import a backup')),
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Text('Android only · works offline', textAlign: TextAlign.center, style: T.lsReg.copyWith(color: hc.muted)),
+          child: Text('Android only · works offline', textAlign: TextAlign.center, style: T.s.copyWith(color: hc.muted)),
         ),
       ],
     );
@@ -370,9 +370,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     Widget half(String label, bool on) => Expanded(
           child: Container(
             alignment: Alignment.center,
-            color: on ? hc.amberC : null,
+            color: on ? hc.accentSoft : null,
             child: Text(label,
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: on ? hc.onAmberC : cs.onSurfaceVariant)),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: on ? hc.accent : cs.onSurfaceVariant)),
           ),
         );
     final pm = _time.period == DayPeriod.pm;
@@ -530,7 +530,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
                 Text(
                   'Today keeps your queue empty. Importing ${monthName(now)} adds $importable payments to categorise.',
-                  style: T.lsReg.copyWith(color: hc.muted),
+                  style: T.s.copyWith(color: hc.muted),
                 ),
               ],
             ),
