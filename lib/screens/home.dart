@@ -112,34 +112,44 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             Expanded(
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(24, 0, 24, 104 + MediaQuery.paddingOf(context).bottom),
-                children: [
-                  if (!s.smsOn)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: _SmsOff(onTurnOn: _turnOn),
+              // A sideways fling switches tab, sliding like a tap on it does.
+              // ponytail: flips on release, doesn't follow the finger; a
+              // PageView per tab would, at the cost of two scroll positions.
+              child: GestureDetector(
+                onHorizontalDragEnd: (d) {
+                  final v = d.primaryVelocity ?? 0;
+                  final to = (_tab + (v < 0 ? 1 : -1)).clamp(0, 1);
+                  if (v.abs() > 250 && to != _tab) setState(() => _tab = to);
+                },
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(24, 0, 24, 104 + MediaQuery.paddingOf(context).bottom),
+                  children: [
+                    if (!s.smsOn)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: _SmsOff(onTurnOn: _turnOn),
+                      ),
+                    TabSwitch(
+                      index: _tab,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: _tab == 0
+                            ? [
+                                if (empty && s.smsOn)
+                                  const _Waiting4First()
+                                else if (rows.isEmpty)
+                                  EmptyState(
+                                    title: 'Nothing yet this month',
+                                    text: 'Payments from ${monthName(now)} show up here.',
+                                  )
+                                else
+                                  ...dayGroups(context, rows, now),
+                              ]
+                            : _cats(context, sum),
+                      ),
                     ),
-                  TabSwitch(
-                    index: _tab,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: _tab == 0
-                          ? [
-                              if (empty && s.smsOn)
-                                const _Waiting4First()
-                              else if (rows.isEmpty)
-                                EmptyState(
-                                  title: 'Nothing yet this month',
-                                  text: 'Payments from ${monthName(now)} show up here.',
-                                )
-                              else
-                                ...dayGroups(context, rows, now),
-                            ]
-                          : _cats(context, sum),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -198,7 +208,7 @@ class CatBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hc = context.hc, color = b.cat?.of(context) ?? hc.faint;
-    return InkWell(
+    return Pressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 14),

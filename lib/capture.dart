@@ -32,6 +32,13 @@ Future<bool> saveFile(String name, Uint8List bytes, {String type = 'text/csv'}) 
 /// not on Android.
 Future<Uint8List?> openFile() async => _android ? _ch.invokeMethod<Uint8List>('openFile') : null;
 
+/// Hands [url] to the app that opens it (browser, mail); Hisaab itself stays
+/// offline. false: no app took it, or not on Android.
+Future<bool> openUrl(String url) async => _android && (await _ch.invokeMethod<bool>('openUrl', url) ?? false);
+
+/// The installed version, like 1.0.0. null off Android.
+Future<String?> appVersion() async => _android ? _ch.invokeMethod<String>('appVersion') : null;
+
 /// Inbox SMS received from [since] on that mention an amount, oldest first.
 /// Which of them are bank payments is the store's call.
 Future<List<Sms>> readInbox(DateTime since, {DateTime? now}) async {

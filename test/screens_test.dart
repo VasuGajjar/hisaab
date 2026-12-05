@@ -105,7 +105,7 @@ void main() {
       return (s, entry(EntryMode.edit, named(s, 'BigBasket')));
     },
     'settings: banks & formats': () => (imported(), const BanksScreen()),
-    'settings: privacy': () => (imported(), const PrivacyScreen()),
+    'settings: about & privacy': () => (imported(), const AboutScreen()),
     'settings: categories': () => (imported(), const CategoriesScreen()),
     'settings: tags': () {
       final s = imported();
@@ -257,6 +257,16 @@ void main() {
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(find.text('No category yet'), findsOneWidget); // still on the categories tab
+    });
+
+    testWidgets('home: a sideways fling switches tabs (${b.name})', (tester) async {
+      await pump(tester, (imported(), const HomeScreen()));
+      await tester.fling(find.text('Today'), const Offset(-300, 0), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text('No category yet'), findsOneWidget);
+      await tester.fling(find.text('No category yet'), const Offset(300, 0), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text('Today'), findsOneWidget);
     });
 
     testWidgets('analyse: filters narrow, clear, and pick a custom range (${b.name})', (tester) async {
@@ -412,7 +422,7 @@ void main() {
         'Remembered payees',
         'Accounts',
         'Banks & SMS formats',
-        'On this phone only',
+        'About & privacy',
       ]) {
         await tester.scrollUntilVisible(find.text(row), 100);
         await tester.tap(find.text(row));
@@ -422,6 +432,19 @@ void main() {
       }
       await tap(tester, find.text('Keep raw SMS'));
       expect(s.keepRaw, isFalse);
+    });
+
+    testWidgets('about: a link nothing can open is copied (${b.name})', (tester) async {
+      Object? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'];
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await pump(tester, (imported(), const AboutScreen()));
+      await tap(tester, find.text('Support me'));
+      expect(copied, 'buymeacoffee.com/vasugajjar');
+      expect(find.text('Copied buymeacoffee.com/vasugajjar'), findsOneWidget);
     });
 
     testWidgets('file a payment under two categories (${b.name})', (tester) async {
@@ -582,9 +605,8 @@ void main() {
     });
 
     testWidgets('delete all data goes back to onboarding (${b.name})', (tester) async {
-      final s = await pump(tester, (imported(), const PrivacyScreen()));
-      await tester.tap(find.text('Delete all data'));
-      await tester.pumpAndSettle();
+      final s = await pump(tester, (imported(), const AboutScreen()));
+      await tap(tester, find.text('Delete all data')); // last on the page
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
       expect((s.isEmpty, s.onboarded), (true, false));

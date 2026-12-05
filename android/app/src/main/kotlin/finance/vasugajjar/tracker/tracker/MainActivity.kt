@@ -3,6 +3,7 @@ package finance.vasugajjar.tracker.tracker
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Telephony
 import io.flutter.embedding.android.FlutterActivity
@@ -69,6 +70,11 @@ class MainActivity : FlutterActivity() {
                         REQUEST_OPEN,
                     )
                 }
+                // The browser or mail app does the fetching; this app has no INTERNET.
+                "openUrl" -> result.success(
+                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String))) }.isSuccess,
+                )
+                "appVersion" -> result.success(packageManager.getPackageInfo(packageName, 0).versionName)
                 "inbox" -> {
                     val since = call.argument<Number>("since")!!.toLong()
                     thread {

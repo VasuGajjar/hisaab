@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import 'data.dart';
 import 'format.dart';
@@ -343,6 +344,57 @@ class Seg<V> extends StatelessWidget {
   }
 }
 
+/// A tap target whose pressed highlight is a rounded box reaching [bleed]
+/// past [child]'s sides, so the ink doesn't hug the content; the layout and
+/// the tappable area stay [child]'s own.
+class Pressable extends StatelessWidget {
+  const Pressable({super.key, required this.onTap, required this.child, this.bleed = 12});
+  final VoidCallback? onTap;
+  final Widget child;
+  final double bleed;
+
+  @override
+  Widget build(BuildContext context) => _Bleed(
+    bleed,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: bleed),
+        child: child,
+      ),
+    ),
+  );
+}
+
+/// Lays [child] out [by] wider on each side, centred, but takes only the
+/// narrower size itself: the overhang paints, and isn't hit-tested.
+class _Bleed extends SingleChildRenderObjectWidget {
+  const _Bleed(this.by, {super.child});
+  final double by;
+
+  @override
+  _RenderBleed createRenderObject(BuildContext context) => _RenderBleed(by);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderBleed r) => r
+    ..by = by
+    ..markNeedsLayout();
+}
+
+class _RenderBleed extends RenderShiftedBox {
+  _RenderBleed(this.by) : super(null);
+  double by;
+
+  @override
+  void performLayout() {
+    final c = constraints, kid = child!;
+    kid.layout(c.copyWith(minWidth: c.minWidth + 2 * by, maxWidth: c.maxWidth + 2 * by), parentUsesSize: true);
+    size = c.constrain(Size(kid.size.width - 2 * by, kid.size.height));
+    (kid.parentData! as BoxParentData).offset = Offset(-by, 0);
+  }
+}
+
 /// Text tabs over a hairline; the picked one is ink with an underline.
 class TextTabs extends StatelessWidget {
   const TextTabs({super.key, required this.tabs, required this.index, required this.onTap});
@@ -366,7 +418,7 @@ class TextTabs extends StatelessWidget {
               button: true,
               excludeSemantics: true,
               label: label,
-              child: InkWell(
+              child: Pressable(
                 onTap: () => onTap(i),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -479,7 +531,10 @@ class AmountText extends StatelessWidget {
         style: T.num.copyWith(fontSize: fs, height: h / fs, letterSpacing: ls, fontWeight: w, color: color ?? hc.ink),
         children: [
           TextSpan(text: '₹$i'),
-          TextSpan(text: d, style: TextStyle(fontSize: dec, color: hc.faint)),
+          TextSpan(
+            text: d,
+            style: TextStyle(fontSize: dec, color: hc.faint),
+          ),
         ],
       ),
       softWrap: false,
@@ -609,7 +664,7 @@ class TxnTile extends StatelessWidget {
       if (detail) ...t.tags.map((g) => '#$g'),
       if (detail && t.note.isNotEmpty) '“${t.note}”',
     ];
-    return InkWell(
+    return Pressable(
       onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56),
@@ -764,13 +819,7 @@ class HChip extends StatelessWidget {
 
 /// A filter pill with a chevron; picked = accent-tinted.
 class FChip extends StatelessWidget {
-  const FChip(
-    this.label, {
-    super.key,
-    this.on = false,
-    this.leading,
-    this.onTap,
-  });
+  const FChip(this.label, {super.key, this.on = false, this.leading, this.onTap});
 
   final String label;
   final bool on;

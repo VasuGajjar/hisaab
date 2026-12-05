@@ -1,4 +1,4 @@
-// HisaabScroll: elastic physics, and the edge fade only where content lies past an edge.
+// HisaabScroll: elastic physics, and on vertical lists the edge fade only where content lies past an edge.
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,5 +31,25 @@ void main() {
     expect(pos.pixels, lessThan(0)); // overscrolled, elastic
     await tester.pumpAndSettle();
     expect(pos.pixels, 0);
+  });
+
+  testWidgets('a long sideways row is not masked', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        scrollBehavior: const HisaabScroll(),
+        home: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [for (var i = 0; i < 50; i++) SizedBox(width: 100, child: Text('$i'))],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(masked(tester), isFalse);
   });
 }

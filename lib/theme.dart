@@ -239,10 +239,13 @@ class HisaabScroll extends MaterialScrollBehavior {
   ScrollPhysics getScrollPhysics(BuildContext context) =>
       const BouncingScrollPhysics(parent: RangeMaintainingScrollPhysics());
 
-  // Replaces Android's stretch. Text fields opt out of this hook themselves.
+  // Replaces Android's stretch. Vertical lists only: sideways chip and tab
+  // rows show their cut-off edge as is. Text fields opt out of this hook.
   @override
   Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) =>
-      EdgeFade(direction: details.direction, child: child);
+      axisDirectionToAxis(details.direction) == Axis.vertical
+      ? EdgeFade(direction: details.direction, child: child)
+      : child;
 
   // No scrollbars: the edge fade says there is more.
   @override
