@@ -3,6 +3,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as lg;
 
 import '../capture.dart';
 import '../data.dart';
@@ -143,11 +144,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final cs = context.cs, hc = context.hc, s = context.store, now = s.now();
     final smsOff = !s.smsOn, empty = s.isEmpty;
-    final settings = GlassIconButton(
-      tooltip: 'Settings',
-      onPressed: () => _go(const SettingsScreen()),
-      icon: Icons.settings_outlined,
-    );
+    final settings = (Icons.settings_outlined, 'Settings', () => _go(const SettingsScreen()));
     if (empty && !smsOff) {
       return Scaffold(
         body: Ambient(
@@ -155,7 +152,7 @@ class _HomeScreenState extends State<HomeScreen> {
             bottom: false,
             child: Column(
               children: [
-                TopBar('Hisaab', actions: [settings]),
+                TopBar('Hisaab', actions: [GlassGroup([settings])]),
                 const Expanded(child: _Empty()),
               ],
             ),
@@ -200,25 +197,29 @@ class _HomeScreenState extends State<HomeScreen> {
       barHeight: _searching ? 114 : 64,
       bar: Column(
         children: [
+          // iOS: related actions share one glass capsule; adding moved up here from a FAB.
           TopBar(
             'Hisaab',
             actions: [
-              if (!empty) ...[
-                GlassIconButton(
-                  tooltip: 'Search',
-                  onPressed: () => setState(() {
-                    _searching = !_searching;
-                    _q = '';
-                  }),
-                  icon: Icons.search_rounded,
-                ),
-                GlassIconButton(
-                  tooltip: 'Export CSV of this view',
-                  onPressed: () => saveCsv(context, from, to, where: (t) => _picked(t) && _inCat(t) && _match(t)),
-                  icon: Icons.download_rounded,
-                ),
-              ],
-              settings,
+              GlassGroup([
+                if (!empty)
+                  (
+                    Icons.search_rounded,
+                    'Search',
+                    () => setState(() {
+                      _searching = !_searching;
+                      _q = '';
+                    }),
+                  ),
+                if (!smsOff) (Icons.add_rounded, 'Add a cash spend', () => addSpend(context)),
+                if (!empty)
+                  (
+                    Icons.download_rounded,
+                    'Export CSV of this view',
+                    () => saveCsv(context, from, to, where: (t) => _picked(t) && _inCat(t) && _match(t)),
+                  ),
+                settings,
+              ]),
             ],
           ),
           if (_searching)
@@ -226,7 +227,6 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
               child: Glass(
                 radius: 24,
-                shadow: false,
                 padding: const EdgeInsets.only(left: 16, right: 4),
                 child: SizedBox(
                   height: 46,
@@ -261,7 +261,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       body: (_, top) => ListView(
-        padding: EdgeInsets.only(top: top + 2, bottom: 88),
+        padding: EdgeInsets.only(top: top + 2, bottom: 24 + MediaQuery.paddingOf(context).bottom),
         children: [
           if (smsOff)
             _SmsOffCards(onTurnOn: _turnOn)
@@ -270,7 +270,9 @@ class _HomeScreenState extends State<HomeScreen> {
           if (!empty) ...[
             SizedBox(
               height: 46,
-              child: ListView(
+              // The glass pills share one backdrop read.
+              child: lg.GlassBackdropGroup(
+                child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
                 children: [
@@ -308,6 +310,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ], (v) => setState(() => _tag = v)),
                 ],
               ),
+              ),
             ),
             Padding(padding: const EdgeInsets.fromLTRB(16, 2, 16, 4), child: _summary(view, all, scope)),
             if (groups.isEmpty)
@@ -337,9 +340,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ],
       ),
-      fab: smsOff
-          ? null
-          : GlassFab(icon: Icons.payments_outlined, label: 'Add cash', onPressed: () => addSpend(context)),
     );
   }
 
@@ -365,7 +365,6 @@ class _HomeScreenState extends State<HomeScreen> {
       container: true,
       label: 'Spend summary · $scope',
       child: Glass(
-        radius: 22,
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -794,11 +793,11 @@ class _NeedsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hc = context.hc, g = context.glass;
+    final hc = context.hc;
     final pending = queue.fold(0, (sum, t) => sum + t.paise);
     final oldest = queue.map((t) => t.when).reduce((a, b) => b.isBefore(a) ? b : a);
     return Glass(
-      color: g.on ? hc.amberC.withValues(alpha: .8) : hc.amberC,
+      color: hc.amberC,
       padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
       child: Row(
         spacing: 10,
@@ -867,8 +866,6 @@ class _SmsOffCards extends StatelessWidget {
           ),
           Glass(
             mat: Mat.thin,
-            radius: 24,
-            shadow: false,
             padding: const EdgeInsets.all(16),
             child: Column(
               spacing: 12,

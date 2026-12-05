@@ -1,6 +1,7 @@
 import 'dart:ui' show DartPluginRegistrant;
 
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'capture.dart';
@@ -16,7 +17,11 @@ final _nav = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Loads the Liquid Glass shaders while the ledger opens, so the first glass
+  // frame doesn't stall on them.
+  final shaders = LiquidGlassWidgets.initialize();
   final store = await openStore();
+  await shaders;
   startCapture(store, open: (route) {
     // 'txn:<id>': a capture notification's payment, in the Entry sheet.
     final ctx = _nav.currentState?.overlay?.context;
@@ -30,7 +35,9 @@ Future<void> main() async {
       addSpend(ctx);
     }
   });
-  runApp(HisaabApp(store));
+  // Glass follows the app's light/dark theme and the system's contrast and
+  // motion settings.
+  runApp(LiquidGlassWidgets.wrap(brightnessResolver: Theme.maybeBrightnessOf, child: HisaabApp(store)));
 }
 
 /// Runs [job] on the ledger with no UI, for Android code that starts Dart

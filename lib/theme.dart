@@ -30,19 +30,20 @@ class HisaabColors extends ThemeExtension<HisaabColors> {
   final Color teal, tealC, onTealC;
   final Color paper, paperEdge, onPaper, paperMuted, hl;
 
-  // v2 palette, "iris on cool glass": cool neutrals, iris ink, saffron and
-  // teal accents; the receipt paper stays warm on purpose.
+  // v7 palette, the iOS system colours: grouped grey ground, white (or
+  // #1C1C1E) content, blue ink, orange and green accents; the receipt paper
+  // stays warm on purpose.
   static const light = HisaabColors(
     card: Color(0xFFFFFFFF),
     sheet: Color(0xFFFFFFFF),
-    muted: Color(0xFF5A6075),
-    amber: Color(0xFFA04800),
+    muted: Color(0xFF6C6C70),
+    amber: Color(0xFFB25000),
     onAmber: Color(0xFFFFFFFF),
-    amberC: Color(0xFFFFE3C7),
-    onAmberC: Color(0xFF4A2300),
-    teal: Color(0xFF006B62),
-    tealC: Color(0xFFCFF4EC),
-    onTealC: Color(0xFF00382F),
+    amberC: Color(0xFFFFEFD9),
+    onAmberC: Color(0xFF5A2A00),
+    teal: Color(0xFF248A3D),
+    tealC: Color(0xFFE3F7E8),
+    onTealC: Color(0xFF0B4A1C),
     paper: Color(0xFFF4EEE2),
     paperEdge: Color(0xFFA69A84),
     onPaper: Color(0xFF352F25),
@@ -51,16 +52,16 @@ class HisaabColors extends ThemeExtension<HisaabColors> {
   );
 
   static const dark = HisaabColors(
-    card: Color(0xFF151826),
-    sheet: Color(0xFF1A1D2C),
-    muted: Color(0xFFA2A7B8),
-    amber: Color(0xFFFFB86B),
-    onAmber: Color(0xFF4A2300),
-    amberC: Color(0xFF6B3600),
-    onAmberC: Color(0xFFFFDDBD),
-    teal: Color(0xFF5FDCCB),
-    tealC: Color(0xFF00524A),
-    onTealC: Color(0xFFB8F3E8),
+    card: Color(0xFF1C1C1E),
+    sheet: Color(0xFF1C1C1E),
+    muted: Color(0xFF98989F),
+    amber: Color(0xFFFF9F0A),
+    onAmber: Color(0xFF000000),
+    amberC: Color(0xFF3D2600),
+    onAmberC: Color(0xFFFFD9A3),
+    teal: Color(0xFF30D158),
+    tealC: Color(0xFF0E3A1B),
+    onTealC: Color(0xFFB5F2C4),
     paper: Color(0xFF26221B),
     paperEdge: Color(0xFF6F6655),
     onPaper: Color(0xFFE6DECF),
@@ -76,8 +77,11 @@ class HisaabColors extends ThemeExtension<HisaabColors> {
   HisaabColors lerp(HisaabColors? other, double t) => t < .5 || other == null ? this : other;
 }
 
-/// Glass materials: translucent fills over one ambient field. [on] false is
-/// Settings › Glass effects off: solid fills, no blur, same layout.
+/// Materials, split the way Apple's Liquid Glass design system splits them:
+/// the content layer (cards, rows, chips, fields) is plain and opaque on a
+/// grouped grey ground; Liquid Glass is only for the controls floating above
+/// it (see Glass.liquid). [on] false is Settings › Glass effects off: those
+/// controls turn solid too.
 class HisaabGlass extends ThemeExtension<HisaabGlass> {
   const HisaabGlass({
     required this.on,
@@ -87,110 +91,69 @@ class HisaabGlass extends ThemeExtension<HisaabGlass> {
     required this.sheet,
     required this.edge,
     required this.line,
-    required this.shadow,
     required this.base,
-    required this.pools,
-    this.rim,
-    this.inner,
-    this.sheen,
   });
 
   final bool on;
 
-  /// The shiny edge: a 1 px stroke lit top-left, faint in the middle, with a
-  /// glint bottom-right. Null (solid) = a flat [edge].
-  final List<Color>? rim;
-
-  /// A 1 px highlight just inside the top edge, following the corners.
-  final Color? inner;
-
-  /// A soft gloss over the top of the fill.
-  final List<Color>? sheen;
-
-  /// thin: tracks behind thumbs · regular: cards, rows, chips, fields ·
-  /// strong: sheets, raised thumbs. Text only sits on regular or thicker.
+  /// Content fills. thin: the iOS fill (tracks, quiet buttons) · regular:
+  /// cards, rows, chips, fields · strong: raised thumbs. [sheet]: a sheet's
+  /// glass tint, or its solid fill with Glass effects off.
   final Color thin, regular, strong, sheet, edge, line;
-  final List<BoxShadow> shadow;
 
-  /// The ambient field: [base] with iris, aqua and saffron [pools].
+  /// The grouped ground every screen sits on.
   final Color base;
-  final List<Color> pools;
-
-  // Painted outside the surface only (see GlassShadow), as CSS box-shadow is.
-  static const _shadowLight = [
-    BoxShadow(color: Color(0x0F1C2250), offset: Offset(0, 1), blurRadius: 2),
-    BoxShadow(color: Color(0x1A1C2250), offset: Offset(0, 10), blurRadius: 30),
-  ];
-  static const _shadowDark = [
-    BoxShadow(color: Color(0x66000000), offset: Offset(0, 10), blurRadius: 30),
-  ];
 
   static const light = HisaabGlass(
     on: true,
-    // Fills are the design's values × .88 (12% more see-through).
-    thin: Color(0x48FFFFFF), // 28%
-    regular: Color(0x6BFFFFFF), // 42%
-    strong: Color(0xA2FAFAFD), // 64%
-    sheet: Color(0x8BFAFAFD), // 55%
-    edge: Color(0xC7FFFFFF),
-    line: Color(0x141C2250),
-    shadow: _shadowLight,
-    base: Color(0xFFEEF1F8),
-    pools: [Color(0x666C70FF), Color(0x4D48C8E0), Color(0x42FFA868)],
-    rim: [Color(0xF2FFFFFF), Color(0x59FFFFFF), Color(0xBFFFFFFF)],
-    inner: Color(0xD9FFFFFF),
-    sheen: [Color(0x38FFFFFF), Color(0x00FFFFFF)],
+    thin: Color(0x1F767680), // rgba(118,118,128,.12)
+    regular: Color(0xFFFFFFFF),
+    strong: Color(0xFFFFFFFF),
+    // Grouped ground at 94%: white cards on it still read as cards, and the
+    // glass shows at the rim and the lensed edge.
+    sheet: Color(0xF0F2F2F7),
+    edge: Color(0x2E3C3C43), // rgba(60,60,67,.18)
+    line: Color(0x2E3C3C43),
+    base: Color(0xFFF2F2F7),
   );
 
   static const dark = HisaabGlass(
     on: true,
-    thin: Color(0x4824283C), // 28%
-    regular: Color(0x6B1E2234), // 42%
-    strong: Color(0xAB161928), // 67%
-    sheet: Color(0x98161928), // 60%
-    edge: Color(0x21FFFFFF),
-    line: Color(0x12FFFFFF),
-    shadow: _shadowDark,
-    base: Color(0xFF0A0C14),
-    pools: [Color(0x734C50E6), Color(0x6110768C), Color(0x52964C14)],
-    rim: [Color(0x4DFFFFFF), Color(0x0FFFFFFF), Color(0x29FFFFFF)],
-    inner: Color(0x29FFFFFF),
-    sheen: [Color(0x0FFFFFFF), Color(0x00FFFFFF)],
+    thin: Color(0x3D767680), // rgba(118,118,128,.24)
+    regular: Color(0xFF1C1C1E),
+    strong: Color(0xFF1C1C1E),
+    sheet: Color(0xF0121214),
+    edge: Color(0xFF38383A),
+    line: Color(0xFF38383A),
+    base: Color(0xFF000000),
   );
 
-  /// Glass effects off: every material becomes its solid token.
+  /// Glass effects off: solid controls and sheets; content is unchanged.
   static const solidLight = HisaabGlass(
     on: false,
-    thin: Color(0xFFEDF0F6),
+    thin: Color(0x1F767680),
     regular: Color(0xFFFFFFFF),
     strong: Color(0xFFFFFFFF),
-    sheet: Color(0xFFFFFFFF),
-    edge: Color(0xFFD5DAE6),
-    line: Color(0x141C2250),
-    shadow: _shadowLight,
-    base: Color(0xFFF3F5FA),
-    pools: [],
+    sheet: Color(0xFFF2F2F7),
+    edge: Color(0x2E3C3C43),
+    line: Color(0x2E3C3C43),
+    base: Color(0xFFF2F2F7),
   );
 
   static const solidDark = HisaabGlass(
     on: false,
-    thin: Color(0xFF191C2A),
-    regular: Color(0xFF151826),
-    strong: Color(0xFF151826),
-    sheet: Color(0xFF1A1D2C),
-    edge: Color(0xFF343949),
-    line: Color(0x12FFFFFF),
-    shadow: _shadowDark,
-    base: Color(0xFF0A0C14),
-    pools: [],
+    thin: Color(0x3D767680),
+    regular: Color(0xFF1C1C1E),
+    strong: Color(0xFF1C1C1E),
+    sheet: Color(0xFF121214),
+    edge: Color(0xFF38383A),
+    line: Color(0xFF38383A),
+    base: Color(0xFF000000),
   );
 
-  /// Backdrop blur: the design's σ 11 / 18 (CSS blur(22px) / 36px) less 25%;
-  /// [strong] for sheets and menus. The design's saturate(170%) is left out:
-  /// on a phone it cost ~6 ms a frame under a sheet, and the fills over it
-  /// are mostly opaque enough to hide it.
-  ui.ImageFilter blur({bool strong = false}) =>
-      ui.ImageFilter.blur(sigmaX: strong ? 13.5 : 8.25, sigmaY: strong ? 13.5 : 8.25);
+  /// The app bar's scroll-under blur (iOS 27's scroll edge surface): the
+  /// design's σ 11 less 25%. Liquid Glass surfaces bring their own.
+  ui.ImageFilter get blur => ui.ImageFilter.blur(sigmaX: 8.25, sigmaY: 8.25);
 
   @override
   HisaabGlass copyWith() => this;
@@ -212,7 +175,7 @@ const _tab = [FontFeature.tabularFigures()];
 abstract final class T {
   static const display = TextStyle(fontSize: 40, height: 48 / 40, fontWeight: FontWeight.w600, letterSpacing: -.6);
   static const hl = TextStyle(fontSize: 24, height: 32 / 24, fontWeight: FontWeight.w600, letterSpacing: -.2);
-  static const tl = TextStyle(fontSize: 20, height: 28 / 20, fontWeight: FontWeight.w600);
+  static const tl = TextStyle(fontSize: 20, height: 25 / 20, fontWeight: FontWeight.w600, letterSpacing: .3);
   static const t = TextStyle(fontSize: 16, height: 24 / 16, fontWeight: FontWeight.w600);
   static const bl = TextStyle(fontSize: 16, height: 24 / 16, fontWeight: FontWeight.w400);
   static const b = TextStyle(fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w400);
@@ -220,6 +183,9 @@ abstract final class T {
   static const ls = TextStyle(fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w500, letterSpacing: .2);
   static const lsReg = TextStyle(fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w400, letterSpacing: .2);
   static const eyebrow = TextStyle(fontSize: 12, height: 16 / 12, fontWeight: FontWeight.w600, letterSpacing: .8);
+
+  /// iOS grouped-list section header; set it in capitals.
+  static const sec = TextStyle(fontSize: 13, height: 18 / 13, fontWeight: FontWeight.w400, letterSpacing: .2);
   static const mono = TextStyle(fontFamily: 'IBMPlexMono', fontSize: 13, height: 20 / 13, fontFeatures: _tab);
   static const monoS = TextStyle(fontFamily: 'IBMPlexMono', fontSize: 12, height: 16 / 12, fontFeatures: _tab);
   static const num = TextStyle(fontFeatures: _tab);
@@ -240,23 +206,24 @@ ThemeData _theme(Brightness b, bool glassOn) {
     (false, false) => HisaabGlass.solidLight,
     (true, false) => HisaabGlass.solidDark,
   };
+  // iOS system colours (systemBlue, labels, grays, separators).
   final c = dark
       ? const _Base(
-          bg: Color(0xFF0A0C14), scLow: Color(0xFF10131E), sc: Color(0xFF191C2A), scHigh: Color(0xFF222636),
-          scHighest: Color(0xFF2C3042), on: Color(0xFFE8EAF2), onVar: Color(0xFFC4C8D6), outline: Color(0xFF8A90A3),
-          outlineVar: Color(0xFF343949), primary: Color(0xFFB9BBFF), onPrimary: Color(0xFF1C1C7A),
-          primaryC: Color(0xFF3236A8), onPrimaryC: Color(0xFFE3E3FF), error: Color(0xFFFFB3AE),
-          onError: Color(0xFF680008), errorC: Color(0xFF8F1B21), onErrorC: Color(0xFFFFDAD7),
-          snack: Color(0xDBF2F2F8), onSnack: Color(0xFF1B1C1F), snackAction: Color(0xFF4447D6),
-          scrim: Color(0x61000000))
+          bg: Color(0xFF000000), scLow: Color(0xFF0E0E10), sc: Color(0xFF1C1C1E), scHigh: Color(0xFF2C2C2E),
+          scHighest: Color(0xFF3A3A3C), on: Color(0xFFFFFFFF), onVar: Color(0xFFEBEBF5), outline: Color(0xFF8E8E93),
+          outlineVar: Color(0xFF38383A), primary: Color(0xFF0A84FF), onPrimary: Color(0xFFFFFFFF),
+          primaryC: Color(0xFF0A2A52), onPrimaryC: Color(0xFFB8D8FF), error: Color(0xFFFF453A),
+          onError: Color(0xFFFFFFFF), errorC: Color(0xFF4A0D0A), onErrorC: Color(0xFFFFC9C5),
+          snack: Color(0xDBF2F2F8), onSnack: Color(0xFF1B1C1F), snackAction: Color(0xFF007AFF),
+          scrim: Color(0x2E000000))
       : const _Base(
-          bg: Color(0xFFF3F5FA), scLow: Color(0xFFF7F8FC), sc: Color(0xFFEDF0F6), scHigh: Color(0xFFE5E9F1),
-          scHighest: Color(0xFFDCE1EB), on: Color(0xFF121522), onVar: Color(0xFF3E4356), outline: Color(0xFF747A8C),
-          outlineVar: Color(0xFFD5DAE6), primary: Color(0xFF4447D6), onPrimary: Color(0xFFFFFFFF),
-          primaryC: Color(0xFFE3E3FF), onPrimaryC: Color(0xFF1A1A73), error: Color(0xFFC0262D),
-          onError: Color(0xFFFFFFFF), errorC: Color(0xFFFFDEDC), onErrorC: Color(0xFF410006),
-          snack: Color(0xCC1C1E2A), onSnack: Color(0xFFF2F0EB), snackAction: Color(0xFFB9BBFF),
-          scrim: Color(0x38141628));
+          bg: Color(0xFFF2F2F7), scLow: Color(0xFFF7F7FA), sc: Color(0xFFEFEFF4), scHigh: Color(0xFFE5E5EA),
+          scHighest: Color(0xFFD1D1D6), on: Color(0xFF000000), onVar: Color(0xFF3C3C43), outline: Color(0xFF8E8E93),
+          outlineVar: Color(0x2E3C3C43), primary: Color(0xFF007AFF), onPrimary: Color(0xFFFFFFFF),
+          primaryC: Color(0xFFE5F0FF), onPrimaryC: Color(0xFF00449E), error: Color(0xFFD70015),
+          onError: Color(0xFFFFFFFF), errorC: Color(0xFFFFE5E7), onErrorC: Color(0xFF5C0009),
+          snack: Color(0xCC1C1E2A), onSnack: Color(0xFFF2F0EB), snackAction: Color(0xFF0A84FF),
+          scrim: Color(0x2E000000));
 
   final scheme = ColorScheme(
     brightness: b,
@@ -297,9 +264,10 @@ ThemeData _theme(Brightness b, bool glassOn) {
 
   const pill = StadiumBorder();
   // Button/nav styles replace the ambient text style, so they must name the family.
+  // iOS: 17 pt semibold in a 50 pt capsule.
   const btnText =
-      TextStyle(fontFamily: 'Inter', fontSize: 14, height: 20 / 14, fontWeight: FontWeight.w600, letterSpacing: .1);
-  const btnSize = Size(48, 48);
+      TextStyle(fontFamily: 'Inter', fontSize: 17, height: 22 / 17, fontWeight: FontWeight.w600, letterSpacing: -.2);
+  const btnSize = Size(50, 50);
 
   return ThemeData(
     useMaterial3: true,
@@ -335,7 +303,7 @@ ThemeData _theme(Brightness b, bool glassOn) {
         textStyle: btnText,
         foregroundColor: c.primary,
         backgroundColor: g.thin,
-        side: BorderSide(color: glassOn ? g.edge : c.outline),
+        side: BorderSide.none,
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -374,15 +342,9 @@ ThemeData _theme(Brightness b, bool glassOn) {
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
       color: c.primary,
-      linearTrackColor: g.regular,
+      linearTrackColor: g.thin,
       linearMinHeight: 3,
       borderRadius: BorderRadius.circular(2),
-    ),
-    // Drawn at 40 × 24 by HSwitch: off = outlined glass track, small thumb.
-    switchTheme: SwitchThemeData(
-      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.primary : g.regular),
-      trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.primary : c.outline),
-      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.onPrimary : c.outline),
     ),
     timePickerTheme: TimePickerThemeData(backgroundColor: h.sheet),
     dialogTheme: DialogThemeData(backgroundColor: h.sheet),

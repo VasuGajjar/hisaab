@@ -15,6 +15,7 @@ Built with Flutter. Android only.
 - **Unreadable SMS.** When Hisaab can't read an SMS, you fill in the details once. It then reads later SMS in the same format.
 - **Daily check-in.** An optional reminder to review the day's payments.
 - **Export and backup.** Export a date range as CSV, or back up and restore the whole ledger as a SQLite file.
+- **Liquid Glass, iOS look.** Following Apple's Liquid Glass design, the app-bar actions (one capsule on Home), filter pills, sheets, menus and the snackbar float on real Liquid Glass ([liquid_glass_widgets](https://pub.dev/packages/liquid_glass_widgets)). Content stays solid on a grouped grey ground, with the iOS palette, switches and inset-grouped lists. Settings › Glass effects turns the glass off on slower phones.
 - **Raw SMS retention.** The original SMS text is deleted after 30 days, or straight away if you turn that setting off. Unreadable SMS are kept until you fill them in.
 
 ## Privacy
@@ -59,7 +60,7 @@ Release builds are signed with the debug key (see [android/app/build.gradle.kts]
 | [lib/store.dart](lib/store.dart) | SQLite schema and migrations, and the ledger rules: filing, payee rules, duplicates, refunds, own-account transfers, totals, CSV, backup |
 | [lib/data.dart](lib/data.dart) | Categories and the transaction model |
 | [lib/format.dart](lib/format.dart) | en_IN number grouping (₹1,25,000), dates, keypad entry |
-| [lib/theme.dart](lib/theme.dart), [lib/widgets.dart](lib/widgets.dart) | Design tokens, light and dark themes, and shared components (glass surfaces, sheets, receipts, keypad) |
+| [lib/theme.dart](lib/theme.dart), [lib/widgets.dart](lib/widgets.dart) | Design tokens, light and dark themes, and shared components (content and Liquid Glass surfaces, sheets, receipts, keypad) |
 | [lib/screens/](lib/screens/) | Onboarding, Home, Settings, and the Entry sheet (capture, edit, manual add, review queue) |
 | [android/app/src/main/kotlin/](android/app/src/main/kotlin/) | `MainActivity` (channel), `SmsReceiver`, `Notices` (capture notifications), `Reminder` (daily check-in) |
 | [test/](test/) | Unit and widget tests |

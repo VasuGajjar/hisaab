@@ -860,7 +860,6 @@ class _EntryState extends State<_Entry> {
       if (showField)
         Glass(
           radius: 18,
-          shadow: false,
           edge: cs.primary,
           padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
           child: Row(
@@ -955,9 +954,10 @@ class _EntryState extends State<_Entry> {
     ];
   }
 
-  /// Tags already picked or used before, plus "Tag" to add a new one.
+  /// Every tag picked or used before (most used first), plus "Tag" to add a
+  /// new one. The row wraps; the sheet scrolls.
   Widget _tagsRow(BuildContext context, Store s) {
-    final options = {..._tags, ...s.tagsInUse}.take(6);
+    final options = {..._tags, ...s.tagsInUse};
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 44),
       child: Row(
@@ -1028,15 +1028,14 @@ class _Choice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.cs, hc = context.hc, g = context.glass, cc = cat?.of(context);
+    final cs = context.cs, hc = context.hc, cc = cat?.of(context);
     return Semantics(
       inMutuallyExclusiveGroup: true,
       checked: on,
       button: true,
       child: Glass(
         radius: 16,
-        shadow: false,
-        color: on ? cs.primaryContainer.withValues(alpha: g.on ? .72 : 1) : null,
+        color: on ? cs.primaryContainer : null,
         edge: on ? cs.primary : null,
         edgeWidth: on ? 1.5 : 1,
         child: InkWell(

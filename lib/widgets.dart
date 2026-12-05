@@ -1,8 +1,9 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
+import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as lg;
 
 import 'data.dart';
 import 'format.dart';
@@ -115,48 +116,13 @@ class _StripePainter extends CustomPainter {
 // ---------------------------------------------------------------------------
 // Glass
 
-/// The ambient field every screen sits on: iris, aqua and saffron pools.
-/// Glass effects off: the flat background.
+/// The grouped grey ground every screen sits on.
 class Ambient extends StatelessWidget {
   const Ambient({super.key, required this.child});
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final g = context.glass;
-    return CustomPaint(painter: _AmbientPainter(g.base, g.pools), child: child);
-  }
-}
-
-class _AmbientPainter extends CustomPainter {
-  _AmbientPainter(this.base, this.pools);
-  final Color base;
-  final List<Color> pools;
-
-  // Each pool: centre (x, y) and radii (rx, ry), as fractions of the screen.
-  static const _spots = [(.06, .02, .60, .42), (1.0, .24, .55, .38), (.28, 1.0, .70, .46)];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = base);
-    for (final (i, c) in pools.indexed) {
-      final (x, y, rx, ry) = _spots[i];
-      final a = rx * size.width, b = ry * size.height;
-      canvas
-        ..save()
-        ..translate(x * size.width, y * size.height)
-        ..scale(1, b / a);
-      canvas.drawCircle(
-        Offset.zero,
-        a,
-        Paint()..shader = ui.Gradient.radial(Offset.zero, a, [c, c.withValues(alpha: 0)], [0, .7]),
-      );
-      canvas.restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(_AmbientPainter o) => o.base != base || o.pools != pools;
+  Widget build(BuildContext context) => ColoredBox(color: context.glass.base, child: child);
 }
 
 /// Soft shadows painted only outside [shape], so a translucent surface
@@ -194,105 +160,39 @@ class _ShadowPainter extends CustomPainter {
 
 enum Mat { thin, regular, strong }
 
-/// [s]'s outline on [r], pulled in by [inset] (corner radii shrink with it).
-Path _outline(ShapeBorder s, Rect r, double inset) => s is RoundedRectangleBorder
-    ? (Path()..addRRect(s.borderRadius.resolve(TextDirection.ltr).toRRect(r).deflate(inset)))
-    : s.getOuterPath(r.deflate(inset));
-
-/// Fill, then a soft gloss over its top.
-class _FillPainter extends CustomPainter {
-  _FillPainter(this.shape, this.fill, this.sheen);
-  final ShapeBorder shape;
-  final Color fill;
-  final List<Color>? sheen;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = Offset.zero & size, path = _outline(shape, r, 0);
-    canvas.drawPath(path, Paint()..color = fill);
-    if (sheen != null) {
-      final reach = math.min(1.0, 28 / size.height); // gloss over the top 28 px, or half a short chip
-      canvas.drawPath(
-        path,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment(0, -1 + 2 * math.min(reach, .5)),
-            colors: sheen!,
-          ).createShader(r),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_FillPainter o) => o.shape != shape || o.fill != fill || o.sheen != sheen;
+/// [s] as a Liquid Glass shape: circles stay circles, pills become capsules,
+/// rounded rects keep their radii with Apple's continuous corners.
+lg.LiquidShape _liquidShape(OutlinedBorder s) {
+  if (s is CircleBorder) return const lg.LiquidOval();
+  if (s is StadiumBorder) return const lg.LiquidRoundedSuperellipse(borderRadius: lg.GlassDefaults.capsuleRadius);
+  final r = switch (s) {
+    RoundedSuperellipseBorder(:final borderRadius) || RoundedRectangleBorder(:final borderRadius) => borderRadius
+        .resolve(TextDirection.ltr),
+    _ => BorderRadius.zero,
+  };
+  return r.topLeft == r.bottomLeft
+      ? lg.LiquidRoundedSuperellipse(borderRadius: r.topLeft.x)
+      : lg.LiquidVerticalRoundedSuperellipse(topRadius: r.topLeft.x, bottomRadius: r.bottomLeft.x);
 }
 
-/// The edge: a lit gradient rim (or a flat [edge]), and a highlight just
-/// inside the top that follows the corners.
-class _RimPainter extends CustomPainter {
-  _RimPainter(this.shape, {this.rim, this.edge, this.width = 1, this.inner});
-  final ShapeBorder shape;
-  final List<Color>? rim;
-  final Color? edge, inner;
-  final double width;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = Offset.zero & size;
-    final stroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width;
-    if (edge != null) {
-      canvas.drawPath(_outline(shape, r, width / 2), stroke..color = edge!);
-    } else if (rim != null) {
-      stroke.shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: rim!,
-        stops: const [0, .45, 1],
-      ).createShader(r);
-      canvas.drawPath(_outline(shape, r, width / 2), stroke);
-    }
-    if (inner != null) {
-      final reach = math.min(1.0, 16 / size.height);
-      canvas.drawPath(
-        _outline(shape, r, width + .5),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment(0, -1 + 2 * reach),
-            colors: [inner!, inner!.withValues(alpha: 0)],
-          ).createShader(r),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RimPainter o) =>
-      o.shape != shape || o.rim != rim || o.edge != edge || o.width != width || o.inner != inner;
-}
-
-/// One glass surface: a translucent fill with a gloss, a shiny rim and inner
-/// highlight, a soft shadow outside; backdrop blur and saturation if [blur].
-/// Glass effects off: solid fill, flat edge, no blur.
+/// One surface. By default the content layer: a plain opaque fill, no edge,
+/// no shadow (concentric radii: card 26 · row 22 · field 16). [liquid]: the
+/// control layer floating over content (bar buttons, filter pills, the FAB,
+/// sheets, menus, the snackbar), drawn as real Liquid Glass (lensing, frost,
+/// rim light) tinted by [color]. That falls back to the solid look with Glass
+/// effects off, and inside a sheet, since glass never sits on glass.
 class Glass extends StatelessWidget {
   const Glass({
     super.key,
     required this.child,
     this.mat = Mat.regular,
-    this.radius = 20,
+    this.radius = 26,
     this.shape,
     this.color,
     this.edge,
     this.edgeWidth = 1,
     this.padding,
-    this.shadow = true,
-    this.blur = false,
-    this.strongBlur = false,
-    this.rim = true,
+    this.liquid = false,
     this.expand = true,
   });
 
@@ -300,24 +200,37 @@ class Glass extends StatelessWidget {
   final Mat mat;
   final double radius;
 
-  /// Defaults to a rounded rect of [radius].
-  final ShapeBorder? shape;
+  /// Defaults to a rect of [radius] with continuous (superellipse) corners.
+  final OutlinedBorder? shape;
 
-  /// [edge]: a flat coloured border (a selected chip, a focused field) in place of the rim.
+  /// [edge]: a coloured border (a suggested or picked chip, a focused field).
   final Color? color, edge;
   final double edgeWidth;
   final EdgeInsetsGeometry? padding;
-
-  /// [blur]: backdrop blur, only for glass that floats over moving content
-  /// (a sheet, the FAB, a menu, a snackbar). Glass in the flow sits on the
-  /// still ambient field, where a blur shows almost nothing yet costs the GPU
-  /// a backdrop pass every frame.
-  final bool shadow, blur, strongBlur, rim, expand;
+  final bool liquid, expand;
 
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
-    final shape = this.shape ?? RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
+    final shape = this.shape ?? RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(radius));
+    Widget box = Material(
+      type: MaterialType.transparency,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: padding == null ? child : Padding(padding: padding!, child: child),
+    );
+    if (liquid && g.on && lg.InheritedGlassSurfaceStyle.maybeOf(context) != lg.GlassSurfaceStyle.solid) {
+      final base = context.isDark ? lg.LiquidGlassSettings.ios27Dark : lg.LiquidGlassSettings.ios27Light;
+      box = lg.GlassContainer(
+        shape: _liquidShape(shape),
+        // A tint floods the body as is (Glass.clear); the default body adapts its luminance.
+        settings: color == null ? base : base.copyWith(glassColor: color, bodyMode: lg.GlassBodyMode.clear),
+        quality: lg.GlassQuality.premium,
+        useOwnLayer: true,
+        child: box,
+      );
+      return expand ? SizedBox(width: double.infinity, child: box) : box;
+    }
     final fill =
         color ??
         switch (mat) {
@@ -325,35 +238,55 @@ class Glass extends StatelessWidget {
           Mat.regular => g.regular,
           Mat.strong => g.strong,
         };
-    Widget box = CustomPaint(
-      painter: _FillPainter(shape, fill, g.sheen),
-      foregroundPainter: _RimPainter(
-        shape,
-        rim: rim ? g.rim : null,
-        edge: edge ?? (rim && g.rim == null ? g.edge : null),
-        width: edgeWidth,
-        inner: g.inner,
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: padding == null ? child : Padding(padding: padding!, child: child),
-      ),
+    box = DecoratedBox(
+      decoration: ShapeDecoration(color: fill, shape: shape),
+      child: edge == null
+          ? box
+          : DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: ShapeDecoration(shape: shape.copyWith(side: BorderSide(color: edge!, width: edgeWidth))),
+              child: box,
+            ),
     );
-    if (expand) box = SizedBox(width: double.infinity, child: box);
-    if (blur && g.on) {
-      final f = g.blur(strong: strongBlur);
-      box = ClipPath(
-        clipper: ShapeBorderClipper(shape: shape),
-        child: BackdropFilter(filter: f, child: box),
-      );
-    }
-    return shadow ? GlassShadow(shape: shape, shadows: g.shadow, child: box) : box;
+    return expand ? SizedBox(width: double.infinity, child: box) : box;
   }
 }
 
-/// A dropdown menu's panel on strong glass. Put the menu's items in it.
+/// Related bar actions sharing one Liquid Glass capsule, as iOS groups them:
+/// (icon, tooltip, onPressed) each.
+class GlassGroup extends StatelessWidget {
+  const GlassGroup(this.actions, {super.key});
+  final List<(IconData, String, VoidCallback)> actions;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: 4),
+    child: Glass(
+      shape: const StadiumBorder(),
+      liquid: true,
+      expand: false,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (icon, tooltip, onPressed) in actions)
+            IconButton(
+              tooltip: tooltip,
+              onPressed: onPressed,
+              icon: Icon(icon),
+              style: IconButton.styleFrom(
+                foregroundColor: context.cs.onSurface,
+                fixedSize: const Size.square(44),
+                minimumSize: const Size.square(44),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// A dropdown menu's panel on Liquid Glass. Put the menu's items in it.
 class GlassMenu extends StatelessWidget {
   const GlassMenu({super.key, required this.children});
   final List<Widget> children;
@@ -362,9 +295,7 @@ class GlassMenu extends StatelessWidget {
   Widget build(BuildContext context) => Glass(
     mat: Mat.strong,
     radius: 18,
-    shadow: false,
-    blur: true,
-    strongBlur: true,
+    liquid: true,
     expand: false,
     padding: const EdgeInsets.symmetric(vertical: 6),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: children),
@@ -420,20 +351,24 @@ class _GlassBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
+    final fill = g.on ? g.base.withValues(alpha: .7) : g.regular;
     return ClipRect(
       child: BackdropFilter(
         enabled: frosted && g.on,
-        filter: g.blur(),
+        filter: g.blur,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          decoration: BoxDecoration(color: frosted ? g.regular : g.regular.withValues(alpha: 0)),
+          decoration: BoxDecoration(color: frosted ? fill : fill.withValues(alpha: 0)),
           // A foreground hairline takes no layout space.
           foregroundDecoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: frosted ? g.edge : g.edge.withValues(alpha: 0))),
           ),
           child: SafeArea(
             bottom: false,
-            child: SizedBox(height: height, child: child),
+            // The bar's glass buttons share one backdrop read.
+            child: lg.GlassBackdropGroup(
+              child: SizedBox(height: height, child: child),
+            ),
           ),
         ),
       ),
@@ -441,7 +376,8 @@ class _GlassBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// 44 dp glass circle in a 48 dp touch target: app-bar and sheet actions.
+/// 44 dp Liquid Glass circle in a 48 dp touch target: app-bar and sheet
+/// actions (solid inside a sheet).
 class GlassIconButton extends StatelessWidget {
   const GlassIconButton({super.key, required this.icon, required this.tooltip, this.onPressed});
   final IconData icon;
@@ -455,7 +391,7 @@ class GlassIconButton extends StatelessWidget {
       child: Glass(
         shape: const CircleBorder(),
         expand: false,
-        // No blur of its own: beneath it is the bar, frosted once the list scrolls under.
+        liquid: true,
         child: IconButton(
           tooltip: tooltip,
           onPressed: onPressed,
@@ -472,7 +408,8 @@ class GlassIconButton extends StatelessWidget {
   }
 }
 
-/// Tinted glass pill: the one primary action floating over a list.
+/// Tinted Liquid Glass pill: the one primary action floating over a list
+/// (Apple tints glass only for the primary action).
 class GlassFab extends StatelessWidget {
   const GlassFab({super.key, required this.icon, required this.label, required this.onPressed});
   final IconData icon;
@@ -484,10 +421,9 @@ class GlassFab extends StatelessWidget {
     final cs = context.cs, g = context.glass;
     final fab = Glass(
       shape: const StadiumBorder(),
-      color: g.on ? cs.primary.withValues(alpha: .88) : cs.primary,
+      color: g.on ? cs.primary.withValues(alpha: .86) : cs.primary,
       expand: false,
-      shadow: false,
-      blur: true, // it floats over the list
+      liquid: true,
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onPressed,
@@ -521,7 +457,8 @@ class GlassFab extends StatelessWidget {
   }
 }
 
-/// Switch painted at 40 × 24; the whole 48 dp square toggles it.
+/// The iOS switch (51 × 31, green when on); the 48 dp tall box around it
+/// toggles it too.
 class HSwitch extends StatelessWidget {
   const HSwitch({super.key, required this.value, required this.onChanged});
   final bool value;
@@ -531,17 +468,10 @@ class HSwitch extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
     behavior: HitTestBehavior.opaque,
     onTap: onChanged == null ? null : () => onChanged!(!value),
-    child: SizedBox.square(
-      dimension: 48,
-      child: Center(
-        child: SizedBox(
-          width: 40,
-          height: 24,
-          child: FittedBox(
-            child: Switch(value: value, onChanged: onChanged, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
-          ),
-        ),
-      ),
+    child: SizedBox(
+      width: 59,
+      height: 48,
+      child: Center(child: CupertinoSwitch(value: value, onChanged: onChanged)),
     ),
   );
 }
@@ -549,8 +479,8 @@ class HSwitch extends StatelessWidget {
 /// How long a tab switch takes: Seg's thumb slide, and the content it swaps.
 const tabSwitch = Duration(milliseconds: 280);
 
-/// Segmented control: thin glass track, raised glass thumb that slides to
-/// the picked option.
+/// The iOS segmented control: a grey fill track, a raised thumb that slides
+/// to the picked option.
 class Seg<V> extends StatelessWidget {
   const Seg({super.key, required this.value, required this.options, required this.onChanged, this.label});
 
@@ -558,6 +488,8 @@ class Seg<V> extends StatelessWidget {
   final List<(V, String, IconData?)> options;
   final ValueChanged<V> onChanged;
   final String? label;
+
+  static const _thumb = RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(8)));
 
   @override
   Widget build(BuildContext context) {
@@ -568,16 +500,14 @@ class Seg<V> extends StatelessWidget {
       container: true,
       child: Glass(
         mat: Mat.thin,
-        radius: 22,
-        shadow: false,
-        padding: const EdgeInsets.all(3),
+        radius: 10,
+        padding: const EdgeInsets.all(2),
         child: SizedBox(
-          height: 36,
+          height: 32,
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // The raised thumb: strong glass, no blur of its own (the track's is beneath).
-              // It fills the track's height, so its inset is the same 3 dp on every side.
+              // The raised thumb fills the track's height, so its inset is the same 2 dp on every side.
               if (i >= 0)
                 AnimatedAlign(
                   duration: tabSwitch,
@@ -585,10 +515,19 @@ class Seg<V> extends StatelessWidget {
                   alignment: Alignment(n == 1 ? 0 : -1 + 2 * i / (n - 1), 0),
                   child: FractionallySizedBox(
                     widthFactor: 1 / n,
-                    child: const GlassShadow(
-                      shape: StadiumBorder(),
-                      shadows: [BoxShadow(color: Color(0x29141C3C), offset: Offset(0, 1), blurRadius: 3)],
-                      child: Glass(shape: StadiumBorder(), mat: Mat.strong, shadow: false, child: SizedBox.expand()),
+                    child: GlassShadow(
+                      shape: _thumb,
+                      shadows: const [
+                        BoxShadow(color: Color(0x1F000000), offset: Offset(0, 3), blurRadius: 8),
+                        BoxShadow(color: Color(0x0A000000), offset: Offset(0, 1), blurRadius: 1),
+                      ],
+                      // iOS lifts the dark thumb to a lighter grey.
+                      child: Glass(
+                        shape: _thumb,
+                        color: context.isDark ? const Color(0xFF636366) : null,
+                        mat: Mat.strong,
+                        child: const SizedBox.expand(),
+                      ),
                     ),
                   ),
                 ),
@@ -602,7 +541,7 @@ class Seg<V> extends StatelessWidget {
                         button: true,
                         child: Material(
                           type: MaterialType.transparency,
-                          shape: const StadiumBorder(),
+                          shape: _thumb,
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
                             onTap: () => onChanged(v),
@@ -950,7 +889,7 @@ class TxnTile extends StatelessWidget {
     if (!capsule) return row;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-      child: Glass(radius: 18, shadow: false, child: row),
+      child: Glass(radius: 22, child: row),
     );
   }
 }
@@ -980,7 +919,7 @@ class HChip extends StatelessWidget {
       ChipKind.sel => cc!.cc,
       ChipKind.tagSel => cs.primaryContainer,
       ChipKind.sugg => g.strong,
-      ChipKind.add => g.thin,
+      ChipKind.add => Colors.transparent, // its edge is the dashes
       _ => g.regular,
     };
     final fg = switch (kind) {
@@ -990,7 +929,7 @@ class HChip extends StatelessWidget {
       ChipKind.tag => cs.onSurfaceVariant,
       _ => cs.onSurface,
     };
-    // A coloured border says "suggested" or "picked"; otherwise the glass rim.
+    // A coloured border says "suggested" or "picked"; otherwise none.
     final edge = switch (kind) {
       ChipKind.sugg || ChipKind.tagSel => cs.primary,
       ChipKind.sel => cc!.con,
@@ -1002,8 +941,6 @@ class HChip extends StatelessWidget {
       color: bg,
       edge: edge,
       edgeWidth: edge == null ? 1 : 1.5,
-      rim: kind != ChipKind.add, // its edge is the dashes
-      shadow: false,
       expand: false,
       child: InkWell(
         customBorder: const StadiumBorder(),
@@ -1044,7 +981,8 @@ class HChip extends StatelessWidget {
   }
 }
 
-/// 32 dp glass filter pill with a trailing chevron (or ✕ to clear).
+/// 32 dp Liquid Glass filter pill with a trailing chevron (or ✕ to clear);
+/// picked = tinted. Put a row of them in one [lg.GlassBackdropGroup].
 class FChip extends StatelessWidget {
   const FChip(
     this.label, {
@@ -1065,17 +1003,16 @@ class FChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.cs, g = context.glass;
-    final fg = on ? cs.onPrimaryContainer : cs.onSurfaceVariant;
+    final cs = context.cs;
+    final fg = on ? cs.primary : cs.onSurface;
     return Semantics(
       label: semanticLabel,
       excludeSemantics: semanticLabel != null,
       button: true,
       child: Glass(
         shape: const StadiumBorder(),
-        color: on ? cs.primaryContainer.withValues(alpha: g.on ? .84 : 1) : null,
-        edge: on ? cs.primary.withValues(alpha: .3) : null,
-        shadow: false,
+        color: on ? Color.alphaBlend(cs.primary.withValues(alpha: .16), context.glass.regular) : null,
+        liquid: true,
         expand: false,
         child: InkWell(
           customBorder: const StadiumBorder(),
@@ -1219,16 +1156,14 @@ class Receipt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hc = context.hc, g = context.glass;
-    // A frosted paper slip: the dashes are its edge, so no rim.
+    final hc = context.hc;
+    // A paper slip: the dashes are its edge.
     return Dashed(
       color: hc.paperEdge,
-      radius: 18,
+      radius: 20,
       child: Glass(
-        radius: 18,
-        color: g.on ? hc.paper.withValues(alpha: .78) : hc.paper,
-        rim: false,
-        shadow: false,
+        radius: 20,
+        color: hc.paper,
         padding: padding,
         child: DefaultTextStyle.merge(
           style: T.mono.copyWith(color: hc.onPaper),
@@ -1611,8 +1546,7 @@ class _InkFieldState extends State<InkField> {
     return GestureDetector(
       onTap: _f.requestFocus,
       child: Glass(
-        radius: 18,
-        shadow: false,
+        radius: 16,
         edge: focused || filled ? cs.primary : null,
         edgeWidth: focused ? 2 : 1,
         padding: const EdgeInsets.fromLTRB(14, 6, 12, 6),
@@ -1682,15 +1616,15 @@ class HBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = context.cs, hc = context.hc, g = context.glass;
-    final (bg, fg, a) = switch (tone) {
-      BannerTone.warn => (hc.amberC, hc.onAmberC, .82),
-      BannerTone.err => (cs.errorContainer, cs.onErrorContainer, .84),
-      BannerTone.info => (cs.primaryContainer, cs.onPrimaryContainer, .80),
-      BannerTone.ok => (hc.tealC, hc.onTealC, .80),
+    final cs = context.cs, hc = context.hc;
+    final (bg, fg) = switch (tone) {
+      BannerTone.warn => (hc.amberC, hc.onAmberC),
+      BannerTone.err => (cs.errorContainer, cs.onErrorContainer),
+      BannerTone.info => (cs.primaryContainer, cs.onPrimaryContainer),
+      BannerTone.ok => (hc.tealC, hc.onTealC),
     };
     return Glass(
-      color: g.on ? bg.withValues(alpha: a) : bg,
+      color: bg,
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1735,7 +1669,7 @@ class HBanner extends StatelessWidget {
   }
 }
 
-/// Glass card.
+/// Inset-grouped card.
 class HCard extends StatelessWidget {
   const HCard({super.key, required this.child, this.padding = EdgeInsets.zero, this.borderColor});
 
@@ -1747,12 +1681,17 @@ class HCard extends StatelessWidget {
   Widget build(BuildContext context) => Glass(padding: padding, edge: borderColor, child: child);
 }
 
-/// Settings-style list row.
+/// The iOS chevron that ends a row that opens something.
+const chevron = Icon(Icons.chevron_right_rounded, size: 22, color: Color(0xFFC4C4C7));
+
+/// An iOS list row (17 pt title, 15 pt subtitle). [tile]: the icon sits
+/// white on a 30 dp tile of that colour, as in iOS Settings.
 class Li extends StatelessWidget {
   const Li({
     super.key,
     required this.title,
     this.icon,
+    this.tile,
     this.leading,
     this.iconColor,
     this.sub,
@@ -1761,11 +1700,12 @@ class Li extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.titleStyle,
-    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
   });
 
   final String title;
   final IconData? icon;
+  final Color? tile;
   final Widget? leading;
   final Color? iconColor;
   final String? sub, note;
@@ -1778,28 +1718,40 @@ class Li extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final muted = context.hc.muted;
+    final sub15 = TextStyle(fontSize: 15, height: 20 / 15, color: muted);
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 52),
+        constraints: const BoxConstraints(minHeight: 44),
         child: Padding(
           padding: padding,
           child: Row(
             spacing: 14,
             children: [
-              if (icon != null) Icon(icon, color: iconColor ?? context.cs.onSurfaceVariant),
+              if (icon != null)
+                tile == null
+                    ? Icon(icon, color: iconColor ?? context.cs.onSurfaceVariant)
+                    : Container(
+                        width: 30,
+                        height: 30,
+                        decoration: ShapeDecoration(
+                          color: tile,
+                          shape: const RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(8))),
+                        ),
+                        child: Icon(icon, size: 18, color: Colors.white),
+                      ),
               ?leading,
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: const TextStyle(fontSize: 16, height: 24 / 16).merge(titleStyle)),
+                    Text(
+                      title,
+                      style: const TextStyle(fontSize: 17, height: 22 / 17, letterSpacing: -.2).merge(titleStyle),
+                    ),
                     if (sub != null)
-                      Text(
-                        sub!,
-                        style: subMono ? T.monoS.copyWith(height: 18 / 12, color: muted) : T.b.copyWith(color: muted),
-                      ),
-                    if (note != null) Text(note!, style: T.b.copyWith(color: muted)),
+                      Text(sub!, style: subMono ? T.monoS.copyWith(height: 18 / 12, color: muted) : sub15),
+                    if (note != null) Text(note!, style: sub15),
                   ],
                 ),
               ),
@@ -1812,12 +1764,13 @@ class Li extends StatelessWidget {
   }
 }
 
-/// A divider inset past a row's leading icon.
+/// A divider inset past a row's leading icon ([indent] 60: past a tile).
 class LiDivider extends StatelessWidget {
-  const LiDivider({super.key});
+  const LiDivider({super.key, this.indent = 54});
+  final double indent;
 
   @override
-  Widget build(BuildContext context) => const Divider(indent: 54);
+  Widget build(BuildContext context) => Divider(indent: indent);
 }
 
 class SwitchRow extends StatelessWidget {
@@ -1869,18 +1822,16 @@ class Eyebrow extends StatelessWidget {
   Widget build(BuildContext context) => Text(text.toUpperCase(), style: T.eyebrow.copyWith(color: context.hc.muted));
 }
 
+/// iOS grouped-list section header: small grey capitals.
 class SecLabel extends StatelessWidget {
-  const SecLabel(this.text, {super.key, this.top = 16});
+  const SecLabel(this.text, {super.key, this.top = 16, this.side = 16});
   final String text;
-  final double top;
+  final double top, side;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(16, top, 16, 4),
-    child: Text(
-      text,
-      style: T.b.copyWith(fontWeight: FontWeight.w600, color: context.cs.primary),
-    ),
+    padding: EdgeInsets.fromLTRB(side, top, side, 6),
+    child: Text(text.toUpperCase(), style: T.sec.copyWith(color: context.hc.muted)),
   );
 }
 
@@ -1919,7 +1870,8 @@ class DayHeader extends StatelessWidget {
   }
 }
 
-/// 64 dp top app bar; actions float as glass circles.
+/// 64 dp top app bar: an iOS large title (smaller on a pushed page), actions
+/// floating on glass ([GlassGroup] for several).
 class TopBar extends StatelessWidget {
   const TopBar(this.title, {super.key, this.leading, this.actions = const [], this.small = false});
 
@@ -1946,9 +1898,11 @@ class TopBar extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: small
-                      ? const TextStyle(fontSize: 18, height: 24 / 18, fontWeight: FontWeight.w600)
-                      : const TextStyle(fontSize: 24, height: 30 / 24, fontWeight: FontWeight.w700, letterSpacing: -.3),
+                  style: switch ((small, leading == null)) {
+                    (true, _) => const TextStyle(fontSize: 17, height: 22 / 17, fontWeight: FontWeight.w600, letterSpacing: -.2),
+                    (false, true) => const TextStyle(fontSize: 32, height: 38 / 32, fontWeight: FontWeight.w700, letterSpacing: .2),
+                    (false, false) => const TextStyle(fontSize: 26, height: 32 / 26, fontWeight: FontWeight.w700, letterSpacing: .2),
+                  },
                 ),
               ),
             ),
@@ -2135,10 +2089,10 @@ class Keypad extends StatelessWidget {
         onKey(v);
       }
 
-      final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(20));
+      const shape = StadiumBorder(); // iOS keypad keys are capsules
       Widget glass(Widget child) => fn
           ? Material(type: MaterialType.transparency, shape: shape, clipBehavior: Clip.antiAlias, child: child)
-          : Glass(shape: shape, shadow: false, child: child);
+          : Glass(shape: shape, child: child);
       return Expanded(
         child: glass(
           InkWell(
@@ -2179,7 +2133,9 @@ class Keypad extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // Sheets + snackbar
 
-/// Thick glass behind a modal sheet: 32 radius, handle, strong blur.
+/// Liquid Glass behind a modal sheet, floating 8 dp in from the screen edges
+/// with 34 dp corners (concentric with the phone's), a handle, a grouped-grey
+/// tint. What's on it is content, so it's solid: glass never sits on glass.
 class GlassSheet extends StatelessWidget {
   const GlassSheet({super.key, required this.child});
   final Widget child;
@@ -2187,19 +2143,19 @@ class GlassSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
-    const shape = RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(32)));
+    const shape = RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(34)));
     // ponytail: no full-screen softening blur behind the scrim any more; it
     // re-blurred the whole screen every frame of the slide and of any scroll
     // or keypad tap inside the sheet. The scrim alone separates the layers.
-    return GlassShadow(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      child: GlassShadow(
       shape: shape,
-      shadows: const [BoxShadow(color: Color(0x2E14183C), offset: Offset(0, -12), blurRadius: 40)],
+      shadows: const [BoxShadow(color: Color(0x29141832), offset: Offset(0, -4), blurRadius: 30)],
       child: Glass(
         shape: shape,
         color: g.sheet,
-        blur: true,
-        strongBlur: true,
-        shadow: false,
+        liquid: true,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -2213,15 +2169,18 @@ class GlassSheet extends StatelessWidget {
                 ),
               ),
             ),
-            Flexible(child: child),
+            Flexible(
+              child: lg.InheritedGlassSurfaceStyle(surfaceStyle: lg.GlassSurfaceStyle.solid, child: child),
+            ),
           ],
         ),
+      ),
       ),
     );
   }
 }
 
-/// A modal sheet on thick glass.
+/// A modal sheet on Liquid Glass.
 Future<R?> showHSheet<R>(BuildContext context, WidgetBuilder builder) => showModalBottomSheet<R>(
   context: context,
   isScrollControlled: true,
@@ -2363,7 +2322,7 @@ Future<List<String>?> askText(
   return ok == true ? [for (final c in cs) c.text.trim()] : null;
 }
 
-/// A snackbar on dark glass (light glass in dark mode).
+/// A snackbar on Liquid Glass.
 void toast(BuildContext context, String msg, {VoidCallback? onUndo}) {
   final m = ScaffoldMessenger.of(context);
   m
@@ -2399,8 +2358,7 @@ class SnackPill extends StatelessWidget {
     final cs = context.cs;
     return Glass(
       shape: const StadiumBorder(),
-      color: cs.inverseSurface,
-      blur: true,
+      liquid: true,
       padding: EdgeInsets.fromLTRB(20, 4, onUndo == null ? 20 : 4, 4),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 40),
@@ -2411,13 +2369,13 @@ class SnackPill extends StatelessWidget {
                 msg,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: T.b.copyWith(color: cs.onInverseSurface),
+                style: T.b.copyWith(color: cs.onSurface),
               ),
             ),
             if (onUndo != null)
               TextButton(
                 onPressed: onUndo,
-                style: TextButton.styleFrom(foregroundColor: cs.inversePrimary, minimumSize: const Size(0, 40)),
+                style: TextButton.styleFrom(minimumSize: const Size(0, 40)),
                 child: const Text('Undo'),
               ),
           ],

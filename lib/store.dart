@@ -378,7 +378,7 @@ class Store extends ChangeNotifier {
   bool get autoFile => _get('autoFile') == '1';
   set autoFile(bool v) => _set('autoFile', v ? 1 : 0);
 
-  /// Settings › Glass effects: off = solid surfaces, no blur.
+  /// Settings › Glass effects: off = solid bars, buttons and sheets, no blur.
   bool get glass => _get('glass') != '0';
   set glass(bool v) => _set('glass', v ? 1 : 0);
 

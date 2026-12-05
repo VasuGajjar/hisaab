@@ -16,6 +16,11 @@ import 'entry.dart';
 import 'home.dart';
 import 'onboarding.dart';
 
+// iOS Settings tile colours (systemOrange, Blue, Pink, Indigo, Green, Gray, Cyan, Purple, Teal).
+const _orange = Color(0xFFFF9500), _blue = Color(0xFF007AFF), _pink = Color(0xFFFF2D55);
+const _indigo = Color(0xFF5856D6), _green = Color(0xFF34C759), _gray = Color(0xFF8E8E93);
+const _cyan = Color(0xFF5AC8FA), _purple = Color(0xFFAF52DE), _teal = Color(0xFF30B0C7);
+
 String _plural(int n, String one) => '$n $one${n == 1 ? '' : 's'}';
 
 String _ymd(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -110,31 +115,27 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.store, at = s.reminderAt, accounts = s.accounts;
     final (ruleCount, ruleExample) = s.rules;
-    const chevron = Icon(Icons.chevron_right_rounded);
     void go(Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
-    Li link(IconData icon, String title, String sub, VoidCallback onTap, {bool mono = false}) =>
-        Li(icon: icon, title: title, sub: sub, subMono: mono, trailing: chevron, onTap: onTap);
-    Li toggle(IconData icon, String title, String sub, bool v, ValueChanged<bool> set, {VoidCallback? onTap}) => Li(
-      icon: icon,
-      title: title,
-      sub: sub,
-      padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
-      onTap: onTap ?? () => set(!v),
-      trailing: HSwitch(value: v, onChanged: set),
-    );
-    // A section: its label, then its rows on one glass card.
+    // Each row's icon sits on an iOS Settings colour tile.
+    Li link(IconData icon, Color tile, String title, String sub, VoidCallback onTap, {bool mono = false}) =>
+        Li(icon: icon, tile: tile, title: title, sub: sub, subMono: mono, trailing: chevron, onTap: onTap);
+    Li toggle(IconData icon, Color tile, String title, String sub, bool v, ValueChanged<bool> set, {VoidCallback? onTap}) =>
+        Li(
+          icon: icon,
+          tile: tile,
+          title: title,
+          sub: sub,
+          padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+          onTap: onTap ?? () => set(!v),
+          trailing: HSwitch(value: v, onChanged: set),
+        );
+    // A section: its label, then its rows on one inset-grouped card.
     List<Widget> section(String label, List<Widget> rows, {double top = 14}) => [
-      Padding(
-        padding: EdgeInsets.fromLTRB(4, top, 4, 6),
-        child: Text(
-          label,
-          style: T.b.copyWith(fontWeight: FontWeight.w600, color: context.cs.primary),
-        ),
-      ),
+      SecLabel(label, top: top, side: 4),
       HCard(
         child: Column(
           children: [
-            for (final (i, r) in rows.indexed) ...[if (i > 0) const LiDivider(), r],
+            for (final (i, r) in rows.indexed) ...[if (i > 0) const LiDivider(indent: 60), r],
           ],
         ),
       ),
@@ -148,6 +149,7 @@ class SettingsScreen extends StatelessWidget {
           ...section('Daily check-in', top: 4, [
             toggle(
               Icons.schedule_rounded,
+              _orange,
               'Reminder time',
               '${time12(DateTime(2026, 1, 1, at.hour, at.minute))}, every day',
               s.reminderOn,
@@ -171,6 +173,7 @@ class SettingsScreen extends StatelessWidget {
           ...section('Capture', [
             link(
               Icons.account_balance_outlined,
+              _blue,
               'Banks',
               [...accounts, '${s.banksOn} banks read'].join(' · '),
               () => go(const BanksScreen()),
@@ -178,6 +181,7 @@ class SettingsScreen extends StatelessWidget {
             ),
             toggle(
               Icons.push_pin_outlined,
+              _pink,
               'Auto-file remembered payees',
               '0 taps; you get “Filed · Undo” instead',
               s.autoFile,
@@ -187,6 +191,7 @@ class SettingsScreen extends StatelessWidget {
           ...section('Display', [
             toggle(
               Icons.blur_on_rounded,
+              _indigo,
               'Glass effects',
               'Off = solid surfaces, easier on older phones',
               s.glass,
@@ -196,12 +201,14 @@ class SettingsScreen extends StatelessWidget {
           ...section('Data & privacy', [
             link(
               Icons.shield_outlined,
+              _green,
               'On this phone only',
               'No account, no server, no internet permission',
               () => go(const PrivacyScreen()),
             ),
             toggle(
               Icons.receipt_long_outlined,
+              _gray,
               'Keep raw SMS for 30 days',
               'Unreadable ones stay until you fill them in',
               s.keepRaw,
@@ -209,33 +216,38 @@ class SettingsScreen extends StatelessWidget {
             ),
             link(
               Icons.backup_outlined,
+              _cyan,
               'Back up data',
               'Everything in one file · keep it off this phone',
               () => backupData(context),
             ),
             link(
               Icons.settings_backup_restore_rounded,
+              _purple,
               'Import backup',
               'Replaces what is on this phone',
               () => importBackup(context),
             ),
-            link(Icons.download_rounded, 'Export CSV', 'Pick a range · save it as a file', () => exportCsv(context)),
+            link(Icons.download_rounded, _blue, 'Export CSV', 'Pick a range · save it as a file', () => exportCsv(context)),
           ]),
           ...section('Organise', [
             link(
               Icons.grid_view_rounded,
+              _orange,
               'Categories',
               '${cats.length} · rename, reorder, add, delete',
               () => go(const CategoriesScreen()),
             ),
             link(
               Icons.push_pin_outlined,
+              _pink,
               'Merchant rules',
               ruleExample == null ? 'None yet · “Remember” on a payee adds one' : '$ruleCount · e.g. $ruleExample',
               () => go(const RulesScreen()),
             ),
             link(
               Icons.swap_horiz_rounded,
+              _teal,
               'Own accounts',
               'Transfers between them are never spend',
               () => go(const OwnAccountsScreen()),

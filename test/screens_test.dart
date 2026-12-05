@@ -157,7 +157,7 @@ void main() {
     expect(Summary(s.between(m, end), s.txn, only: home).spent, 30000);
   });
 
-  testWidgets('seg: selected thumb sits 3 dp inside the track on every side', (tester) async {
+  testWidgets('seg: selected thumb sits 2 dp inside the track on every side', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: hisaabTheme(Brightness.light),
@@ -170,7 +170,7 @@ void main() {
     );
     final track = tester.getRect(find.byType(Seg<bool>));
     final thumb = tester.getRect(find.ancestor(of: find.text('A'), matching: find.byType(InkWell)));
-    expect([thumb.left - track.left, thumb.top - track.top, track.bottom - thumb.bottom], [3, 3, 3]);
+    expect([thumb.left - track.left, thumb.top - track.top, track.bottom - thumb.bottom], [2, 2, 2]);
   });
 
   for (final b in Brightness.values) {
@@ -348,7 +348,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel')); // the time picker
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(Switch).first);
+      await tester.tap(find.byType(HSwitch).first);
       await tester.pumpAndSettle();
       expect(s.reminderOn, isFalse);
       for (final row in ['Banks', 'On this phone only', 'Categories', 'Merchant rules', 'Own accounts']) {
@@ -486,6 +486,8 @@ void main() {
     testWidgets('Other has no delete button (${b.name})', (tester) async {
       await pump(tester, (imported(), const CategoriesScreen()));
       await tester.scrollUntilVisible(find.text('Other'), 100);
+      await tester.ensureVisible(find.text('Other')); // rows are taller than the scroll step
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Other'));
       await tester.pumpAndSettle();
       expect(find.text('Edit category'), findsOneWidget);
