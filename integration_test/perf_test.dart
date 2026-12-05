@@ -1,6 +1,7 @@
-// Frame timings on a real phone: opens each kind of sheet and scrolls Home.
+// Frame timings on a real phone: opens Analyse, Add and a payment, and
+// scrolls Home.
 // WARNING: flutter drive UNINSTALLS the app when it ends, deleting the
-// ledger on that phone. Back up data first (Settings › Back up data).
+// ledger on that phone. Back up first (Settings › Back up to a file).
 // flutter drive --profile --driver=test_driver/perf_driver.dart --target=integration_test/perf_test.dart
 // Results: build/integration_response_data.json (build and raster ms per frame).
 import 'package:flutter/material.dart';
@@ -18,7 +19,7 @@ void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized()
     ..framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
-  testWidgets('open sheets, scroll home', (tester) async {
+  testWidgets('open pages, scroll home', (tester) async {
     final now = DateTime(2026, 11, 8, 14), inbox = sampleInbox(now);
     final s = Store.memory(clock: () => now)
       ..finishOnboarding(sms: true, since: DateTime(2026, 11), found: scanInbox(inbox), inbox: inbox);
@@ -34,7 +35,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    Future<void> sheet(Finder open) async {
+    Future<void> page(Finder open) async {
       await tester.tap(open.first);
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute(); // Android back
@@ -69,11 +70,11 @@ void main() {
       };
     }
 
-    await measure('sheets', () async {
+    await measure('pages', () async {
       for (var i = 0; i < 3; i++) {
-        await sheet(find.text('View all'));
-        await sheet(find.text('Add cash'));
-        await sheet(find.byType(TxnTile));
+        await page(find.byTooltip('Search and analyse'));
+        await page(find.byTooltip('Add an expense or income'));
+        await page(find.byType(TxnTile));
       }
     });
     await measure('scroll', () async {

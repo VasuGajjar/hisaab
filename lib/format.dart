@@ -1,4 +1,4 @@
-// Pure Dart formatting: en_IN money grouping, dates, keypad entry.
+// Pure Dart formatting: en_IN money grouping, dates, typed amounts.
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -73,21 +73,12 @@ String dayLabel(DateTime d, DateTime now) {
   };
 }
 
-/// Keypad entry as typed text. Keys: digits, '.', '⌫' (delete), 'C' (clear).
-/// At most 7 rupee digits, one '.', 2 decimals, no leading zeros.
-String keypadInput(String cur, String key) {
-  if (key == 'C') return '';
-  if (key == '⌫') return cur.isEmpty ? '' : cur.substring(0, cur.length - 1);
-  final dot = cur.indexOf('.');
-  if (key == '.') return dot >= 0 ? cur : (cur.isEmpty ? '0.' : '$cur.');
-  if (dot >= 0 && cur.length - dot > 2) return cur;
-  if (dot < 0 && cur.length >= 7) return cur;
-  if (cur == '0') return key;
-  return cur + key;
-}
+/// Whether [s] is an amount as it's typed: at most 7 rupee digits, one '.',
+/// 2 decimals, no leading zeros. "" and "12." are fine on the way.
+bool amountOk(String s) => RegExp(r'^(0|[1-9]\d{0,6})?(\.\d{0,2})?$').hasMatch(s);
 
-/// Typed keypad text → paise. "12.5" → 1250.
-int keypadPaise(String s) {
+/// A typed amount → paise. "12.5" → 1250.
+int amountPaise(String s) {
   if (s.isEmpty) return 0;
   final p = s.split('.');
   final r = int.parse(p[0]);

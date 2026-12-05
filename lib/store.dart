@@ -90,7 +90,7 @@ CREATE TABLE categories (
   short TEXT NOT NULL,
   full TEXT NOT NULL,
   style TEXT NOT NULL, -- the built-in category whose colours it uses
-  icon TEXT NOT NULL,  -- a name in catIcons
+  icon TEXT NOT NULL DEFAULT '', -- dropped in v7
   sort INTEGER NOT NULL
 ) STRICT;
 ALTER TABLE merchants ADD COLUMN own INTEGER NOT NULL DEFAULT 0;
@@ -127,6 +127,9 @@ CREATE TABLE formats (shape TEXT PRIMARY KEY, inflow INTEGER NOT NULL, name TEXT
 
 /// v6: a name you give an account, to tell two at one bank apart.
 const _v6 = "ALTER TABLE accounts ADD COLUMN alias TEXT NOT NULL DEFAULT '';";
+
+/// v7: categories lose their icons; a category is a name and a colour.
+const _v7 = 'ALTER TABLE categories DROP COLUMN icon;';
 
 /// One of your accounts; [label] is how payments show it.
 typedef Account = ({int id, String bank, String last4, String alias, String label});
@@ -218,7 +221,7 @@ class Store extends ChangeNotifier {
   }
 
   /// The schema this build writes; older ledgers (and backups) are upgraded.
-  static const version = 6;
+  static const version = 7;
 
   void _migrate() {
     if (db.userVersion == 0) {
@@ -260,11 +263,15 @@ class Store extends ChangeNotifier {
       db.execute(_v6);
       db.userVersion = 6;
     }
+    if (db.userVersion == 6) {
+      db.execute(_v7);
+      db.userVersion = 7;
+    }
   }
 
   void _seedCats() {
     for (final (i, c) in builtInCats.indexed) {
-      _insert('categories', {'key': c.key, 'short': c.short, 'full': c.full, 'style': c.key, 'icon': builtInIcons[c.key], 'sort': i});
+      _insert('categories', {'key': c.key, 'short': c.short, 'full': c.full, 'style': c.key, 'sort': i});
     }
   }
 
@@ -273,8 +280,7 @@ class Store extends ChangeNotifier {
       for (final r in db.select('SELECT * FROM categories ORDER BY sort, rowid'))
         () {
           final style = builtInCats.firstWhere((c) => c.key == r['style'], orElse: () => other);
-          return Cat(r['key'] as String, r['short'] as String, r['full'] as String,
-              catIcons[r['icon']] ?? Icons.label_outline_rounded, style.light, style.dark);
+          return Cat(r['key'] as String, r['short'] as String, r['full'] as String, style.light, style.dark);
         }(),
     ];
   }
@@ -377,10 +383,6 @@ class Store extends ChangeNotifier {
   /// File payees with a remembered category on capture: 0 taps.
   bool get autoFile => _get('autoFile') == '1';
   set autoFile(bool v) => _set('autoFile', v ? 1 : 0);
-
-  /// Settings › Glass effects: off = solid bars, buttons and sheets, no blur.
-  bool get glass => _get('glass') != '0';
-  set glass(bool v) => _set('glass', v ? 1 : 0);
 
   bool get keepRaw => _get('keepRaw') != '0';
   set keepRaw(bool v) {
@@ -645,8 +647,6 @@ LEFT JOIN sms s ON s.id = t.sms_id''';
   List<Txn> queue() => _txns("WHERE t.status IN ('needs', 'dup', 'unread') "
       "ORDER BY CASE t.status WHEN 'needs' THEN 0 WHEN 'dup' THEN 1 ELSE 2 END, t.at DESC");
 
-  int get pendingCount => _count("SELECT COUNT(*) FROM txns WHERE status IN ('needs', 'dup', 'unread')");
-
   /// Every row in [from, to), newest first.
   List<Txn> between(DateTime from, DateTime to) =>
       _txns('WHERE t.at >= ? AND t.at < ? ORDER BY t.at DESC', [_ms(from), _ms(to)]);
@@ -661,14 +661,8 @@ LEFT JOIN sms s ON s.id = t.sms_id''';
   /// Accounts seen or added: "HDFC ••1111 · Salary".
   List<String> get accounts => [for (final r in db.select('SELECT * FROM accounts ORDER BY id')) _acct(r)];
 
-  /// Remembered payees, and one as an example: "Swiggy → Food & dining".
-  (int, String?) get rules {
-    final r = db.select('SELECT name, rule_cat FROM merchants WHERE rule_cat IS NOT NULL ORDER BY id LIMIT 1').firstOrNull;
-    return (
-      _count('SELECT COUNT(*) FROM merchants WHERE rule_cat IS NOT NULL'),
-      r == null ? null : '${r['name']} → ${catOf(r['rule_cat'] as String)!.full}',
-    );
-  }
+  /// How many payees have a remembered category.
+  int get ruleCount => _count('SELECT COUNT(*) FROM merchants WHERE rule_cat IS NOT NULL');
 
   /// Every tag, most used first.
   List<String> get tagsInUse =>
@@ -923,28 +917,74 @@ LEFT JOIN sms s ON s.id = t.sms_id''';
   /// A cash or account spend, typed in (a UPI payment the bank sent no SMS
   /// for). [account]: which of yours, if known. Filed as entered; several
   /// [cats] share it equally. Named after [payee], else the note, else the category.
+  /// [income]: money in instead, explained as its kind (income, moneyBack or
+  /// refund) and named after [payee], else its label.
   // ponytail: not matched against SMS; one that turns up late is a second entry.
   int addManual(
       {required int paise,
-      required List<Cat> cats,
+      List<Cat> cats = const [],
       required DateTime at,
       bool cash = true,
       int? account,
       String note = '',
-      String payee = ''}) {
+      String payee = '',
+      (String kind, String label)? income}) {
+    if (income == null && cats.isEmpty) throw ArgumentError('A spend needs a category');
+    final fallback = income?.$2 ?? (note.trim().isEmpty ? cats.first.full : note.trim());
     final id = _insert('txns', {
-      'status': 'filed',
+      'status': income == null ? 'filed' : 'credit',
       'paise': paise,
       'at': _ms(at),
-      'name': payee.trim().isNotEmpty ? payee.trim() : (note.trim().isEmpty ? cats.first.full : note.trim()),
-      'note': payee.trim().isNotEmpty ? note.trim() : '',
-      'cat': cats.first.key,
+      'name': payee.trim().isNotEmpty ? payee.trim() : fallback,
+      'note': payee.trim().isNotEmpty || income != null ? note.trim() : '',
+      'cat': income == null ? cats.first.key : null,
+      'inflow': income == null ? 0 : 1,
+      'credit_kind': income?.$1,
       'source': cash ? 'cash' : 'other',
       'account_id': cash ? null : account,
     });
-    if (cats.length > 1) fileAll(id, cats);
+    if (income == null && cats.length > 1) fileAll(id, cats);
     notifyListeners();
     return id;
+  }
+
+  // -------------------------------------------------------------------------
+  // Tags and learned formats
+
+  /// Every tag with how many payments carry it, most used first.
+  List<(String, int)> get tagCounts => [
+        for (final r in db.select('SELECT tag, COUNT(*) n FROM tags GROUP BY tag ORDER BY n DESC, tag'))
+          (r['tag'] as String, r['n'] as int),
+      ];
+
+  /// Takes [tag] off every payment.
+  void deleteTag(String tag) {
+    db.execute('DELETE FROM tags WHERE tag = ?', [tag]);
+    notifyListeners();
+  }
+
+  /// Renames [from] on every payment; into a tag a payment has already, the two merge.
+  void renameTag(String from, String to) {
+    to = to.trim().toLowerCase();
+    if (to.isEmpty || to == from) return;
+    _tx(() {
+      db.execute('UPDATE OR IGNORE tags SET tag = ? WHERE tag = ?', [to, from]);
+      db.execute('DELETE FROM tags WHERE tag = ?', [from]);
+    });
+    notifyListeners();
+  }
+
+  /// Formats learned by filling in an unreadable SMS: its shape, which way
+  /// the money goes, who it's from or to.
+  List<({String shape, bool inflow, String name})> get learnedFormats => [
+        for (final r in db.select('SELECT * FROM formats ORDER BY name'))
+          (shape: r['shape'] as String, inflow: r['inflow'] == 1, name: r['name'] as String),
+      ];
+
+  /// SMS in this shape go back to being unreadable until filled in again.
+  void forgetFormat(String shape) {
+    db.execute('DELETE FROM formats WHERE shape = ?', [shape]);
+    notifyListeners();
   }
 
   /// A typed-in spend, paid in cash or from [account] (null = not listed).
@@ -1042,7 +1082,7 @@ LEFT JOIN sms s ON s.id = t.sms_id''';
 
   /// Adds a category ([key] null) or changes one. The grid shows a short
   /// name: the first word of a long one.
-  void saveCat({String? key, required String name, required Cat style, required String icon}) {
+  void saveCat({String? key, required String name, required Cat style}) {
     name = name.trim();
     if (name.isEmpty) return;
     final short = name.length <= 10 ? name : name.split(' ').first;
@@ -1052,11 +1092,10 @@ LEFT JOIN sms s ON s.id = t.sms_id''';
         'short': short,
         'full': name,
         'style': style.key,
-        'icon': icon,
         'sort': _count('SELECT MAX(sort) + 1 FROM categories'),
       });
     } else {
-      db.execute('UPDATE categories SET short = ?, full = ?, style = ?, icon = ? WHERE key = ?', [short, name, style.key, icon, key]);
+      db.execute('UPDATE categories SET short = ?, full = ?, style = ? WHERE key = ?', [short, name, style.key, key]);
     }
     _loadCats();
     notifyListeners();
@@ -1094,11 +1133,9 @@ LEFT JOIN sms s ON s.id = t.sms_id''';
     notifyListeners();
   }
 
-  /// The stored style and icon names of [c], for the editor.
-  (String style, String icon) catLook(Cat c) {
-    final r = db.select('SELECT style, icon FROM categories WHERE key = ?', [c.key]).first;
-    return (r['style'] as String, r['icon'] as String);
-  }
+  /// The built-in category whose colour [c] uses, for the editor.
+  String catStyle(Cat c) =>
+      db.select('SELECT style FROM categories WHERE key = ?', [c.key]).first['style'] as String;
 
   /// Moves [c] to [index] in the list.
   void moveCat(Cat c, int index) {
@@ -1153,7 +1190,7 @@ LEFT JOIN sms s ON s.id = t.sms_id''';
   }
 
   /// Every row in [from, to) as CSV, oldest first.
-  String csv(DateTime from, DateTime to, {bool Function(Txn)? where}) {
+  String csv(DateTime from, DateTime to) {
     String cell(Object? v) {
       final s = '${v ?? ''}';
       return RegExp(r'[",\n\r]').hasMatch(s) ? '"${s.replaceAll('"', '""')}"' : s;
@@ -1161,7 +1198,7 @@ LEFT JOIN sms s ON s.id = t.sms_id''';
 
     final rows = [
       ['Date', 'Time', 'Payee', 'Amount', 'Direction', 'Status', 'Category', 'Note', 'Tags', 'Account', 'UPI ID', 'UPI Ref', 'Source'],
-      for (final t in between(from, to).reversed.where(where ?? (_) => true))
+      for (final t in between(from, to).reversed)
         [
           '${t.when.year}-${t.when.month.toString().padLeft(2, '0')}-${t.when.day.toString().padLeft(2, '0')}',
           '${t.when.hour.toString().padLeft(2, '0')}:${t.when.minute.toString().padLeft(2, '0')}',

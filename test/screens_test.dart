@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data.dart';
 import 'package:tracker/capture.dart';
+import 'package:tracker/screens/analyse.dart';
 import 'package:tracker/screens/entry.dart';
 import 'package:tracker/screens/home.dart';
 import 'package:tracker/screens/onboarding.dart';
@@ -36,21 +37,24 @@ Store store({DateTime? since}) {
 
 Store imported() => store(since: DateTime(2026, 11));
 
-Txn named(Store s, String name, [TxnStatus? status]) =>
-    s.between(DateTime(2026), DateTime(2027)).firstWhere((t) => t.name == name && (status == null || t.status == status));
+Txn named(Store s, String name, [TxnStatus? status]) => s
+    .between(DateTime(2026), DateTime(2027))
+    .firstWhere((t) => t.name == name && (status == null || t.status == status));
 
-/// The Entry sheet as it sits in its modal: on thick glass at the bottom.
-Widget sheet(EntryMode mode, [Txn? t]) =>
-    Scaffold(body: Align(alignment: Alignment.bottomCenter, child: GlassSheet(child: EntrySheet(mode, t: t))));
+/// The Entry screen for one payment.
+Widget entry(EntryMode mode, [Txn? t]) => EntrySheet(mode, t: t);
 
 /// A button that runs [open], for flows that pop with a message.
-Widget opener(void Function(BuildContext) open) =>
-    Scaffold(body: Builder(builder: (c) => TextButton(onPressed: () => open(c), child: const Text('open'))));
+Widget opener(void Function(BuildContext) open) => Scaffold(
+  body: Builder(
+    builder: (c) => TextButton(onPressed: () => open(c), child: const Text('open')),
+  ),
+);
 
 void main() {
   setUpAll(() async {
-    await _font('Inter', ['Inter-Regular.ttf', 'Inter-Medium.ttf', 'Inter-SemiBold.ttf', 'Inter-Bold.ttf']);
-    await _font('IBMPlexMono', ['IBMPlexMono-Regular.ttf', 'IBMPlexMono-Medium.ttf', 'IBMPlexMono-SemiBold.ttf']);
+    await _font('Inter', ['Inter-Regular.ttf', 'Inter-Medium.ttf', 'Inter-SemiBold.ttf']);
+    await _font('IBMPlexMono', ['IBMPlexMono-Regular.ttf', 'IBMPlexMono-Medium.ttf']);
   });
 
   final screens = <String, (Store, Widget) Function()>{
@@ -62,46 +66,53 @@ void main() {
       s.smsOff();
       return (s, const HomeScreen());
     },
-    'home, glass off': () => (imported()..glass = false, const HomeScreen()),
+    for (final v in AnalyseView.values) 'analyse: ${v.name}': () => (imported(), AnalyseScreen(view: v)),
+    'analyse: no category yet': () => (imported(), const AnalyseScreen(cats: {uncKey})),
+    'analyse: empty ledger': () => (store(), const AnalyseScreen(view: AnalyseView.daily)),
     'settings': () => (imported(), const SettingsScreen()),
-    'entry: queue': () => (imported(), sheet(EntryMode.queue)),
-    'entry: manual': () => (imported(), sheet(EntryMode.manual)),
-    'entry: manual, glass off': () => (imported()..glass = false, sheet(EntryMode.manual)),
+    'entry: queue': () => (imported(), entry(EntryMode.queue)),
+    'entry: manual': () => (imported(), entry(EntryMode.manual)),
     'entry: gaps': () {
       final s = imported();
-      return (s, sheet(EntryMode.gaps, named(s, 'Payee not found')));
+      return (s, entry(EntryMode.gaps, named(s, 'Payee not found')));
     },
     'entry: capture, new payee': () {
       final s = imported();
-      return (s, sheet(EntryMode.capture, named(s, 'Chai Point')));
+      return (s, entry(EntryMode.capture, named(s, 'Chai Point')));
     },
     'entry: edit': () {
       final s = imported();
       s.file(named(s, 'Uber India').id, trans, tags: {'office'});
-      return (s, sheet(EntryMode.edit, named(s, 'Uber India')));
+      return (s, entry(EntryMode.edit, named(s, 'Uber India')));
     },
     'entry: edit, typed in': () {
       final s = imported();
       s.addManual(paise: 24000, cats: [food], at: now, payee: 'Canteen');
-      return (s, sheet(EntryMode.edit, named(s, 'Canteen')));
+      return (s, entry(EntryMode.edit, named(s, 'Canteen')));
     },
     'entry: duplicate': () {
       final s = imported();
-      return (s, sheet(EntryMode.dup, named(s, 'Zomato', TxnStatus.dup)));
+      return (s, entry(EntryMode.dup, named(s, 'Zomato', TxnStatus.dup)));
     },
     'entry: money in, refund': () {
       final s = imported();
       s.file(named(s, 'Myntra', TxnStatus.needs).id, shop);
-      return (s, sheet(EntryMode.credit, named(s, 'Myntra', TxnStatus.credit)));
+      return (s, entry(EntryMode.credit, named(s, 'Myntra', TxnStatus.credit)));
     },
     'entry: edit, split': () {
       final s = imported();
       s.split(named(s, 'BigBasket').id, [(groc, 100000), (home, 32640)]);
-      return (s, sheet(EntryMode.edit, named(s, 'BigBasket')));
+      return (s, entry(EntryMode.edit, named(s, 'BigBasket')));
     },
-    'settings: banks & senders': () => (imported(), const BanksScreen()),
+    'settings: banks & formats': () => (imported(), const BanksScreen()),
     'settings: privacy': () => (imported(), const PrivacyScreen()),
     'settings: categories': () => (imported(), const CategoriesScreen()),
+    'settings: tags': () {
+      final s = imported();
+      s.file(named(s, 'Chai Point').id, food, tags: {'office', 'chai'});
+      return (s, const TagsScreen());
+    },
+    'settings: tags, none': () => (imported(), const TagsScreen()),
     'settings: rules': () {
       final s = imported();
       s.file(named(s, 'Chai Point').id, food);
@@ -126,8 +137,10 @@ void main() {
     final m = DateTime(2026, 11), end = DateTime(2026, 12);
     final sum = Summary(s.between(m, end), s.txn);
     // 9 spends, ₹4,824.40, less the ₹1,499 Myntra refund.
-    expect((sum.spent, sum.payments, sum.inflow, sum.own, sum.refunds, sum.unc?.paise),
-        (332540, 9, 120000, 500000, 149900, 178700));
+    expect(
+      (sum.spent, sum.payments, sum.inflow, sum.own, sum.refunds, sum.unc?.paise),
+      (332540, 9, 120000, 500000, 149900, 178700),
+    );
     expect(sum.byCat.any((b) => b.cat == shop), isFalse); // refunded in full
     // One category: the whole of each payment under it.
     final g = Summary(s.between(m, end), s.txn, only: home);
@@ -157,7 +170,26 @@ void main() {
     expect(Summary(s.between(m, end), s.txn, only: home).spent, 30000);
   });
 
-  testWidgets('seg: selected thumb sits 2 dp inside the track on every side', (tester) async {
+  test('typed-in money in is income, named after its kind', () {
+    final s = store();
+    s.addManual(paise: 5000000, income: ('income', 'Salary'), at: DateTime(2026, 11, 1, 9));
+    final t = s.between(DateTime(2026), DateTime(2027)).single;
+    expect((t.name, t.status, t.inflow, t.creditKind, t.cat), ('Salary', TxnStatus.credit, true, 'income', null));
+    expect(Summary([t], s.txn).inflow, 5000000);
+  });
+
+  test('tags rename and delete across payments', () {
+    final s = imported();
+    s.file(named(s, 'Chai Point').id, food, tags: {'office', 'chai'});
+    s.file(named(s, 'Uber India').id, trans, tags: {'office'});
+    expect(s.tagCounts, [('office', 2), ('chai', 1)]);
+    s.renameTag('chai', 'Office'); // into one it has already: they merge
+    expect(s.tagCounts, [('office', 2)]);
+    s.deleteTag('office');
+    expect(s.tagCounts, isEmpty);
+  });
+
+  testWidgets('seg: selected thumb sits 3 dp inside the track on every side', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: hisaabTheme(Brightness.light),
@@ -170,7 +202,7 @@ void main() {
     );
     final track = tester.getRect(find.byType(Seg<bool>));
     final thumb = tester.getRect(find.ancestor(of: find.text('A'), matching: find.byType(InkWell)));
-    expect([thumb.left - track.left, thumb.top - track.top, track.bottom - thumb.bottom], [2, 2, 2]);
+    expect([thumb.left - track.left, thumb.top - track.top, track.bottom - thumb.bottom], [3, 3, 3]);
   });
 
   for (final b in Brightness.values) {
@@ -179,91 +211,120 @@ void main() {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(StoreScope(store: s, child: MaterialApp(theme: hisaabTheme(b, glass: s.glass), home: w)));
+      await tester.pumpWidget(
+        StoreScope(
+          store: s,
+          child: MaterialApp(theme: hisaabTheme(b), home: w),
+        ),
+      );
       await tester.pumpAndSettle();
       return s;
+    }
+
+    /// Taps the first match of [f], scrolling the page (or a sideways chip
+    /// row) to it first: lists only build what's near the screen.
+    Future<void> tap(WidgetTester tester, Finder f) async {
+      if (f.evaluate().isEmpty) {
+        final page = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down);
+        await tester.scrollUntilVisible(f, 200, scrollable: page.first);
+      }
+      await tester.ensureVisible(f.first);
+      await tester.pumpAndSettle();
+      await tester.tap(f.first);
+      await tester.pumpAndSettle();
     }
 
     for (final MapEntry(:key, :value) in screens.entries) {
       testWidgets('$key (${b.name})', (tester) => pump(tester, value()));
     }
 
-    testWidgets('home: breakdown sheet filters to a category, chip clears it (${b.name})', (tester) async {
+    testWidgets('home: the categories tab opens Analyse on a category (${b.name})', (tester) async {
       final s = imported();
       s.file(named(s, 'BigBasket').id, groc);
       await pump(tester, (s, const HomeScreen()));
-      expect(find.text('Top categories'), findsOneWidget);
-      await tester.tap(find.text('View all'));
+      expect(find.text('Today'), findsOneWidget);
+      await tester.tap(find.text('Categories'));
       await tester.pumpAndSettle();
-      expect(find.text('Spending breakdown'), findsOneWidget);
-      await tester.tap(find.text('By payee'));
+      await tester.tap(find.text('Groceries'));
       await tester.pumpAndSettle();
-      expect(find.text('Myntra'), findsWidgets);
-      await tester.tap(find.text('By category'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Groceries').last); // the sheet's row
-      await tester.pumpAndSettle();
-      expect(find.text('Top payees'), findsOneWidget);
+      expect(find.text('Analyse'), findsOneWidget);
       expect(find.byType(TxnTile), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Clear category filter Groceries'));
+      expect(find.descendant(of: find.byType(TxnTile), matching: find.text('BigBasket')), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
-      expect(find.text('Top categories'), findsOneWidget);
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
-      expect(find.text('Top categories'), findsOneWidget);
+      expect(find.text('No category yet'), findsOneWidget); // still on the categories tab
     });
 
-    testWidgets('home: filter chips narrow, clear and change month (${b.name})', (tester) async {
-      await pump(tester, (imported(), const HomeScreen()));
-      Future<void> pick(String chip, String option) async {
-        final c = find.text(chip, skipOffstage: false).first; // the chip row scrolls sideways
-        await tester.ensureVisible(c);
-        await tester.pumpAndSettle();
-        // ensureVisible also scrolled the page, parking the chips under the app bar: back to the top.
-        await tester.drag(find.byType(ListView).first, const Offset(0, 600));
-        await tester.pumpAndSettle();
-        await tester.tap(c);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(option).last); // the menu's, above any badge
+    testWidgets('analyse: filters narrow, clear, and pick a custom range (${b.name})', (tester) async {
+      await pump(tester, (imported(), const AnalyseScreen()));
+      Future<void> filter(String chip, String option) async {
+        await tap(tester, find.text(chip, skipOffstage: false));
+        await tester.tap(find.text(option).last);
         await tester.pumpAndSettle();
       }
 
-      await pick('Status', "Couldn't read");
-      expect(find.byType(TxnTile), findsOneWidget);
-      expect(find.text('Payee not found'), findsOneWidget);
-      await pick('Account', 'Cash');
-      expect(find.text('Nothing from this month matches these filters.'), findsOneWidget);
-      await tester.tap(find.text('Clear filters'));
+      Future<void> show() async {
+        await tap(tester, find.textContaining('Show ', skipOffstage: false));
+      }
+
+      await filter('Notes', 'Has a note');
+      await show();
+      expect(find.text('Nothing matches these filters.'), findsOneWidget);
+      await tester.tap(find.text('Clear all'));
       await tester.pumpAndSettle();
       expect(find.byType(TxnTile), findsWidgets);
-      await pick('November', 'Last month');
-      expect(find.text('Payments from last month show up here.'), findsOneWidget);
-      await pick('October', 'Custom range…'); // opens on October
-      await tester.tap(find.text('Save'));
+
+      await filter('Amount', 'Over ₹1,000');
+      await show();
+      expect(find.textContaining('Myntra'), findsWidgets);
+      expect(find.text('Chai Point'), findsNothing);
+      await filter('Over ₹1,000', 'Any amount');
+      await show();
+
+      await filter('This month', 'Last month');
+      await show();
+      expect(find.text('Nothing matches these filters.'), findsOneWidget);
+      await filter('Last month', 'Custom range');
+      await tester.tap(find.text('3')); // the calendar: starts again at the 3rd
       await tester.pumpAndSettle();
-      expect(find.text('01 Oct – 31 Oct'), findsOneWidget);
-      await pick('01 Oct – 31 Oct', 'This year');
-      expect(find.byType(TxnTile), findsWidgets);
+      await tester.tap(find.text('6'));
+      await tester.pumpAndSettle();
+      await show();
+      expect(find.text('3 – 06 Nov'), findsOneWidget);
+      expect(find.text('3 payments'), findsOneWidget);
     });
 
-    testWidgets('home: tag filter keeps only tagged payments (${b.name})', (tester) async {
+    testWidgets('analyse: tag filter keeps only tagged payments (${b.name})', (tester) async {
       final s = imported();
-      s.saveDetails(named(s, 'Chai Point').id, tags: {'office'});
-      await pump(tester, (s, const HomeScreen()));
-      final chip = find.text('Tag', skipOffstage: false).first; // last in the sideways chip row
-      await tester.ensureVisible(chip);
+      s.file(named(s, 'Chai Point').id, food, tags: {'office'});
+      await pump(tester, (s, const AnalyseScreen()));
+      await tester.tap(find.text('Tags'));
       await tester.pumpAndSettle();
-      await tester.drag(find.byType(ListView).first, const Offset(0, 600)); // page back to the top
+      await tester.tap(find.text('#office'));
       await tester.pumpAndSettle();
-      await tester.tap(chip);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('#office').last);
+      await tester.tap(find.text('Show 1'));
       await tester.pumpAndSettle();
       expect(find.byType(TxnTile), findsOneWidget);
       expect(find.descendant(of: find.byType(TxnTile), matching: find.text('Chai Point')), findsOneWidget);
-      expect(find.text('#office'), findsWidgets); // the chip now names it
+      expect(find.text('#office'), findsWidgets); // the chip names it
+    });
+
+    testWidgets('analyse: every view draws with filters on (${b.name})', (tester) async {
+      await pump(tester, (imported(), const AnalyseScreen()));
+      for (final v in ['Daily', 'Monthly', 'Pie', 'Categories', 'Accounts', 'List']) {
+        await tap(tester, find.text(v, skipOffstage: false));
+      }
+      await tester.tap(find.text('Category'));
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Money in', skipOffstage: false));
+      await tap(tester, find.textContaining('Show ', skipOffstage: false));
+      expect(find.text('Asha K'), findsOneWidget);
+      await tap(tester, find.text('Pie', skipOffstage: false));
+      expect(find.text('No spends match these filters, only money in.'), findsOneWidget);
     });
 
     testWidgets('onboarding, all steps, importing the month (${b.name})', (tester) async {
@@ -276,8 +337,8 @@ void main() {
       await tester.tap(find.text('1 Nov · 14 payments'));
       await tester.tap(find.text('Finish setup'));
       await tester.pumpAndSettle();
-      expect(s.pendingCount, 11);
-      expect(find.text('11 need details'), findsOneWidget);
+      expect(s.queue().length, 11);
+      expect(find.textContaining('11 need details'), findsOneWidget);
     });
 
     testWidgets('review queue to the end, with undo (${b.name})', (tester) async {
@@ -287,28 +348,24 @@ void main() {
       expect(find.text('1 of 11'), findsOneWidget);
       await tester.tap(find.text('Food').first); // Swiggy, today: a category tap files and moves on
       await tester.pumpAndSettle();
-      expect(s.pendingCount, 8); // Swiggy remembered: its other two went with it
+      expect(s.queue().length, 8); // Swiggy remembered: its other two went with it
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(find.text('1 of 11'), findsOneWidget);
-      expect(s.pendingCount, 11);
+      expect(s.queue().length, 11);
 
       for (var i = 0; i < 20 && find.text('All caught up').evaluate().isEmpty; i++) {
         if (find.text('Merge into one').evaluate().isNotEmpty) {
           await tester.tap(find.text('Merge into one'));
         } else if (find.text('Payee and direction not found').evaluate().isNotEmpty) {
           await tester.tap(find.text('Skip'));
-        } else if (find.text('Food').evaluate().isNotEmpty) {
-          await tester.ensureVisible(find.text('Food').first);
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Food').first);
         } else {
-          await tester.tap(find.text('More'));
+          await tap(tester, find.text('Food'));
         }
         await tester.pumpAndSettle();
       }
       expect(find.text('All caught up'), findsOneWidget);
-      expect(s.pendingCount, 1); // the skipped IMPS SMS
+      expect(s.queue().length, 1); // the skipped IMPS SMS
       expect(Summary(s.between(DateTime(2026, 11), DateTime(2026, 12)), s.txn).byCat.single.cat, food);
       await tester.tap(find.text('Done').last);
       await tester.pumpAndSettle();
@@ -321,12 +378,11 @@ void main() {
       await pump(tester, (s, opener((c) => openTxn(c, s.txn(imps)!))));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      expect(find.text('Add who it was'), findsOneWidget);
+      expect(find.bySemanticsLabel('Add who it was'), findsOneWidget);
       await tester.enterText(find.byType(TextField).first, 'Ravi K');
       await tester.pumpAndSettle();
-      expect(find.text('Pick a category'), findsOneWidget);
-      await tester.tap(find.text('Home').first);
-      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Pick a category'), findsOneWidget);
+      await tap(tester, find.text('Home'));
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect((s.txn(imps)!.name, s.txn(imps)!.status, s.txn(imps)!.cat), ('Ravi K', TxnStatus.filed, home));
@@ -334,9 +390,8 @@ void main() {
       await pump(tester, (s, opener((c) => openTxn(c, s.txn(myntra)!))));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Income'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save as income'));
+      await tap(tester, find.text('Income'));
+      await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(s.txn(myntra)!.creditKind, 'income');
       expect(find.text('Saved as income'), findsOneWidget);
@@ -344,26 +399,29 @@ void main() {
 
     testWidgets('settings: every row opens, toggles save (${b.name})', (tester) async {
       final s = await pump(tester, (imported(), const SettingsScreen()));
-      await tester.tap(find.text('Reminder time'));
+      await tester.tap(find.text('Daily reminder'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel')); // the time picker
       await tester.pumpAndSettle();
       await tester.tap(find.byType(HSwitch).first);
       await tester.pumpAndSettle();
       expect(s.reminderOn, isFalse);
-      for (final row in ['Banks', 'On this phone only', 'Categories', 'Merchant rules', 'Own accounts']) {
+      for (final row in [
+        'Categories',
+        'Tags',
+        'Remembered payees',
+        'Accounts',
+        'Banks & SMS formats',
+        'On this phone only',
+      ]) {
         await tester.scrollUntilVisible(find.text(row), 100);
         await tester.tap(find.text(row));
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Back'));
         await tester.pumpAndSettle();
       }
-      await tester.scrollUntilVisible(find.text('Glass effects'), -100); // back up
-      await Scrollable.ensureVisible(tester.element(find.text('Glass effects')), alignment: .5); // clear of the bar
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Glass effects'));
-      await tester.pumpAndSettle();
-      expect(s.glass, isFalse);
+      await tap(tester, find.text('Keep raw SMS'));
+      expect(s.keepRaw, isFalse);
     });
 
     testWidgets('file a payment under two categories (${b.name})', (tester) async {
@@ -373,25 +431,18 @@ void main() {
       await pump(tester, (s, opener((c) => openTxn(c, s.txn(bb)!))));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      expect(find.text('Edit payment'), findsOneWidget);
-      await tester.ensureVisible(find.text('Change'));
-      await tester.tap(find.text('Change'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Home').last);
-      await tester.tap(find.text('Home').last); // the grid tile; Groceries stays picked
-      await tester.pumpAndSettle();
+      expect(find.text('Edit expense'), findsOneWidget);
+      await tap(tester, find.text('Home')); // Groceries stays picked
       expect(find.text('₹1,326.40 counts in full under each.'), findsOneWidget);
-      await tester.tap(find.text('Save changes'));
+      await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(s.txn(bb)!.splits, unorderedEquals([(groc, 66320), (home, 66320)]));
       expect(find.text('Changes saved · BigBasket'), findsOneWidget);
 
-      await tester.tap(find.text('open')); // the category field: names, the total once, no shares
+      await tester.tap(find.text('open')); // both stay picked; the total counts under each, no shares
       await tester.pumpAndSettle();
-      expect(find.text('Categories'), findsOneWidget);
-      expect(find.text('Groceries + Home'), findsOneWidget);
+      expect(find.text('₹1,326.40 counts in full under each.'), findsOneWidget);
       expect(find.textContaining('663.20'), findsNothing);
-      expect(find.text('−₹1,326.40'), findsOneWidget);
     });
 
     testWidgets('payee and note: set when filing, editable after saving (${b.name})', (tester) async {
@@ -403,68 +454,88 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      Future<void> tap(String text) async {
-        await tester.ensureVisible(find.text(text).last);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(text).last);
-        await tester.pumpAndSettle();
-      }
-
-      await open(); // capture: the receipt's Edit renames, flipping the payee to ink
-      await tap('Edit');
-      await tester.enterText(find.byType(TextFormField), 'Chai Point Office');
+      await open();
+      await tester.enterText(find.byType(InkField).first, 'Chai Point Office');
       await tester.pumpAndSettle();
       expect(find.text('Remember for Chai Point Office'), findsOneWidget);
-      await tap('Note');
-      await tester.enterText(find.byType(InkField), 'team chai');
-      await tap('Tag');
+      await tester.enterText(find.byType(InkField).at(1), 'team chai');
+      await tap(tester, find.text('New tag'));
       await tester.enterText(find.byType(TextField).last, 'Office');
       await tester.tap(find.text('Add'));
       await tester.pumpAndSettle();
-      await tap('Food'); // the grid tile
+      await tap(tester, find.text('Food'));
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect((s.txn(chai)!.name, s.txn(chai)!.note, s.txn(chai)!.cat), ('Chai Point Office', 'team chai', food));
       expect(s.txn(chai)!.tags, {'office'});
       expect(find.text('Chai Point Office filed as Food & dining'), findsOneWidget);
 
-      await open(); // filed: edit mode, note and tags showing
-      expect(find.text('Edit payment'), findsOneWidget);
-      await tap('Edit');
-      await tester.enterText(find.byType(TextFormField), 'Chai Point');
-      await tester.tap(find.text('Save changes'));
+      await open();
+      expect(find.text('Edit expense'), findsOneWidget);
+      await tester.enterText(find.byType(InkField).first, 'Chai Point');
+      await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect((s.txn(chai)!.name, s.txn(chai)!.note), ('Chai Point', 'team chai'));
     });
 
     testWidgets("remember files the payee's other pending payments (${b.name})", (tester) async {
       final s = imported();
-      final swiggy = [for (final t in s.queue()) if (t.name == 'Swiggy') t.id];
+      final swiggy = [
+        for (final t in s.between(DateTime(2026), DateTime(2027)))
+          if (t.name == 'Swiggy') t.id,
+      ];
       expect(swiggy, hasLength(3));
       await pump(tester, (s, opener((c) => openTxn(c, s.txn(swiggy.first)!))));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Food').last);
-      await tester.tap(find.text('Food').last); // the grid tile; Remember is on
-      await tester.pumpAndSettle();
+      await tap(tester, find.text('Food')); // Remember is on
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect([for (final id in swiggy) s.txn(id)!.cat], [food, food, food]);
       expect(find.text('Swiggy filed as Food & dining, with 2 more from them'), findsOneWidget);
     });
 
+    testWidgets('not an expense, then back to a spend (${b.name})', (tester) async {
+      final s = imported();
+      final uber = named(s, 'Uber India').id;
+      await pump(tester, (s, opener((c) => openTxn(c, s.txn(uber)!))));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Not an expense'));
+      expect(s.txn(uber)!.status, TxnStatus.ignored);
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Transport'));
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect((s.txn(uber)!.status, s.txn(uber)!.cat), (TxnStatus.filed, trans));
+    });
+
+    testWidgets('delete a payment, then undo (${b.name})', (tester) async {
+      final s = imported();
+      final chai = named(s, 'Chai Point').id;
+      await pump(tester, (s, opener((c) => openTxn(c, s.txn(chai)!))));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Delete this payment'));
+      await tester.tap(find.text('Delete').last); // the dialog's
+      await tester.pumpAndSettle();
+      expect(s.txn(chai), isNull);
+      expect(find.text('Chai Point deleted'), findsOneWidget);
+    });
+
     testWidgets('new category from the editor (${b.name})', (tester) async {
       await pump(tester, (imported(), const CategoriesScreen()));
-      await tester.tap(find.text('New category'));
+      await tester.tap(find.text('Add'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Pets');
       await tester.pump();
-      await tester.tap(find.bySemanticsLabel('pets icon'));
+      await tester.tap(find.bySemanticsLabel('Travel colour'));
       await tester.pump();
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      expect((cats.last.full, cats.last.icon), ('Pets', Icons.pets_outlined));
-      expect(find.text('Pets', skipOffstage: false), findsOneWidget); // 12th row, just below the fold
+      expect((cats.last.full, cats.last.light), ('Pets', travel.light));
+      expect(find.text('Pets', skipOffstage: false), findsOneWidget);
     });
 
     testWidgets('delete a category, moving its payments (${b.name})', (tester) async {
@@ -486,12 +557,28 @@ void main() {
     testWidgets('Other has no delete button (${b.name})', (tester) async {
       await pump(tester, (imported(), const CategoriesScreen()));
       await tester.scrollUntilVisible(find.text('Other'), 100);
-      await tester.ensureVisible(find.text('Other')); // rows are taller than the scroll step
+      await tester.ensureVisible(find.text('Other'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Other'));
       await tester.pumpAndSettle();
       expect(find.text('Edit category'), findsOneWidget);
       expect(find.text('Delete'), findsNothing);
+    });
+
+    testWidgets('tags: rename and delete (${b.name})', (tester) async {
+      final s = imported();
+      s.file(named(s, 'Chai Point').id, food, tags: {'office'});
+      await pump(tester, (s, const TagsScreen()));
+      await tester.tap(find.text('#office'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'work');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(s.tagCounts, [('work', 1)]);
+      await tester.tap(find.bySemanticsLabel('Delete tag work'));
+      await tester.pumpAndSettle();
+      expect(s.tagCounts, isEmpty);
+      expect(find.text('No tags yet'), findsOneWidget);
     });
 
     testWidgets('delete all data goes back to onboarding (${b.name})', (tester) async {
@@ -504,19 +591,38 @@ void main() {
       expect(find.text('Get started'), findsOneWidget);
     });
 
+    Future<void> amount(WidgetTester tester, String v) async {
+      await tester.enterText(find.byType(TextField).first, v);
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('manual add saves a filed cash spend (${b.name})', (tester) async {
       final s = await pump(tester, (store(), opener(addSpend)));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      for (final k in ['2', '4', '0']) {
-        await tester.tap(find.text(k).last);
-      }
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save ₹240 · Food'));
+      await amount(tester, '240');
+      await tap(tester, find.text('Food'));
+      await tester.tap(find.text('Save ₹240'));
       await tester.pumpAndSettle();
       final t = s.between(DateTime(2026), DateTime(2027)).single;
       expect((t.paise, t.status, t.cat, t.source), (24000, TxnStatus.filed, food, 'cash'));
       expect(find.text('₹240 cash added · Food & dining'), findsOneWidget);
+    });
+
+    testWidgets('manual add of money in (${b.name})', (tester) async {
+      final s = await pump(tester, (store(), opener(addSpend)));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('↓ In'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add income'), findsOneWidget);
+      await amount(tester, '50000');
+      await tap(tester, find.text('Salary'));
+      await tester.tap(find.text('Save ₹50,000'));
+      await tester.pumpAndSettle();
+      final t = s.between(DateTime(2026), DateTime(2027)).single;
+      expect((t.paise, t.status, t.name, t.creditKind), (5000000, TxnStatus.credit, 'Salary', 'income'));
+      expect(find.text('₹50,000 in added · Salary'), findsOneWidget);
     });
 
     testWidgets('manual add from one of your accounts (${b.name})', (tester) async {
@@ -524,19 +630,13 @@ void main() {
       final a = s.allAccounts.first;
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      for (final k in ['2', '4', '0']) {
-        await tester.tap(find.text(k).last);
-      }
-      await tester.tap(find.text('Bank account'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text(a.label));
-      await tester.tap(find.text(a.label));
-      await tester.pumpAndSettle();
+      await amount(tester, '240');
+      await tap(tester, find.text(a.label));
+      await tap(tester, find.text('Food'));
       await tester.tap(find.textContaining('Save ₹240'));
       await tester.pumpAndSettle();
       final t = s.between(DateTime(2026), DateTime(2027)).singleWhere((t) => t.manual);
       expect((t.source, t.acct), ('other', a.label));
-      expect(t.metaLine(), contains(a.label));
     });
 
     testWidgets('edit a typed-in spend: cash to one of your accounts (${b.name})', (tester) async {
@@ -545,12 +645,8 @@ void main() {
       await pump(tester, (s, opener((c) => openTxn(c, s.txn(id)!))));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Bank account'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text(a.label));
-      await tester.tap(find.text(a.label));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save changes'));
+      await tap(tester, find.text(a.label));
+      await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect((s.txn(id)!.source, s.txn(id)!.acct), ('other', a.label));
     });
@@ -567,11 +663,9 @@ void main() {
       await tester.tap(find.text('Cancel')); // the time picker: keep 2:00 pm
       await tester.pumpAndSettle();
       expect(find.text('Yesterday · 2:00 pm'), findsOneWidget);
-      for (final k in ['2', '4', '0']) {
-        await tester.tap(find.text(k).last);
-      }
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save ₹240 · Food'));
+      await amount(tester, '240');
+      await tap(tester, find.text('Food'));
+      await tester.tap(find.text('Save ₹240'));
       await tester.pumpAndSettle();
       expect(s.between(DateTime(2026), DateTime(2027)).single.when, DateTime(2026, 11, 7, 14));
     });
@@ -580,12 +674,10 @@ void main() {
       final s = await pump(tester, (store(), opener(addSpend)));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      for (final k in ['2', '4', '0']) {
-        await tester.tap(find.text(k).last);
-      }
-      await tester.tap(find.text('Transport'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save ₹240 · Food + Transport'));
+      await amount(tester, '240');
+      await tap(tester, find.text('Food'));
+      await tap(tester, find.text('Transport'));
+      await tester.tap(find.text('Save ₹240'));
       await tester.pumpAndSettle();
       final t = s.between(DateTime(2026), DateTime(2027)).single;
       expect(t.splits, unorderedEquals([(food, 12000), (trans, 12000)]));

@@ -1,7 +1,6 @@
 import 'dart:ui' show DartPluginRegistrant;
 
 import 'package:flutter/material.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'capture.dart';
@@ -17,13 +16,9 @@ final _nav = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Loads the Liquid Glass shaders while the ledger opens, so the first glass
-  // frame doesn't stall on them.
-  final shaders = LiquidGlassWidgets.initialize();
   final store = await openStore();
-  await shaders;
   startCapture(store, open: (route) {
-    // 'txn:<id>': a capture notification's payment, in the Entry sheet.
+    // 'txn:<id>': a capture notification's payment, on the Entry screen.
     final ctx = _nav.currentState?.overlay?.context;
     if (ctx == null) return;
     final txn = route.startsWith('txn:') ? store.txn(int.tryParse(route.substring(4)) ?? 0) : null;
@@ -35,9 +30,7 @@ Future<void> main() async {
       addSpend(ctx);
     }
   });
-  // Glass follows the app's light/dark theme and the system's contrast and
-  // motion settings.
-  runApp(LiquidGlassWidgets.wrap(brightnessResolver: Theme.maybeBrightnessOf, child: HisaabApp(store)));
+  runApp(HisaabApp(store));
 }
 
 /// Runs [job] on the ledger with no UI, for Android code that starts Dart
@@ -75,17 +68,14 @@ class HisaabApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => StoreScope(
         store: store,
-        // Rebuilds with the store; the themes are cached, so only Glass effects changes them.
-        child: Builder(
-          builder: (c) => MaterialApp(
-            navigatorKey: _nav,
-            title: 'Hisaab',
-            debugShowCheckedModeBanner: false,
-            scrollBehavior: const HisaabScroll(),
-            theme: hisaabTheme(Brightness.light, glass: c.store.glass),
-            darkTheme: hisaabTheme(Brightness.dark, glass: c.store.glass),
-            home: home,
-          ),
+        child: MaterialApp(
+          navigatorKey: _nav,
+          title: 'Hisaab',
+          debugShowCheckedModeBanner: false,
+          scrollBehavior: const HisaabScroll(),
+          theme: hisaabTheme(Brightness.light),
+          darkTheme: hisaabTheme(Brightness.dark),
+          home: home,
         ),
       );
 }

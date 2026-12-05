@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart' hide Row;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data.dart';
 import 'package:tracker/capture.dart';
@@ -25,7 +24,7 @@ void main() {
     final all = s.between(DateTime(2026, 11), DateTime(2026, 12));
     expect(all.length, 15); // 17 SMS minus the OTP and the personal one
     expect(s.accounts, ['HDFC ••1111', 'ICICI ••2222']);
-    expect(s.pendingCount, 11);
+    expect(s.queue().length, 11);
     expect(s.queue().map((t) => t.status).toSet().length, 3);
 
     expect(by(s, 'Swiggy').status, TxnStatus.needs);
@@ -62,10 +61,10 @@ void main() {
     final swiggy = waiting();
     expect(swiggy.length, 3);
     expect(s.file(swiggy[0].id, food, remember: false), 0);
-    expect((waiting().length, s.rules.$1), (2, 0));
+    expect((waiting().length, s.ruleCount), (2, 0));
     expect(s.file(swiggy[1].id, food), 1); // and the last one waiting
     expect(waiting(), isEmpty);
-    expect(s.rules, (1, 'Swiggy → Food & dining'));
+    expect((s.ruleCount, s.rulesList.single.cat), (1, food));
 
     String sms(int rs, String ref) => 'Rs.$rs.00 debited from A/c XX1111 on 08-11-26 to VPA swiggy@icici. UPI Ref $ref.';
     final next = s.txn(s.ingest('VM-HDFCBK', sms(300, '631200000010'), now)!)!;
@@ -182,7 +181,7 @@ void main() {
     final s = Store.memory(clock: () => now)..finishOnboarding(sms: false, since: DateTime(2026, 11));
     expect((s.onboarded, s.smsOn, s.isEmpty, s.captureOn), (true, false, true, false));
     s.turnOnSms(sampleInbox(now));
-    expect((s.smsOn, s.captureOn, s.pendingCount), (true, true, 11));
+    expect((s.smsOn, s.captureOn, s.queue().length), (true, true, 11));
     s.smsOff();
     expect(s.captureOn, false);
   });
@@ -208,7 +207,7 @@ void main() {
 
   test('upgrades a v1 ledger in place', () {
     final s = imported();
-    // Back to v1: undo v2 to v6, and bring back v1's sender allowlist.
+    // Back to v1: undo v2 to v7, and bring back v1's sender allowlist.
     s.db.execute('''
       DROP TABLE splits; DROP TABLE categories; ALTER TABLE merchants DROP COLUMN own;
       DROP TABLE banks; DROP TABLE formats; ALTER TABLE accounts DROP COLUMN alias;
@@ -219,12 +218,24 @@ void main() {
     ''');
     s.db.userVersion = 1;
     final up = Store(s.db, clock: () => now);
-    expect((up.db.userVersion, up.pendingCount), (Store.version, 11));
+    expect((up.db.userVersion, up.queue().length), (Store.version, 11));
     expect(cats.map((c) => c.key), builtInCats.map((c) => c.key));
     // v4: a switched-off sender's bank stays off; an added one is known by its sender ID.
     final on = {for (final b in up.bankList) b.bank.name: b.on};
     expect((on['HDFC'], on['ICICI'], on['Saraswat']), (true, false, true));
     expect(up.banks.last.ids, ['SARBNK']);
+  });
+
+  test('v7 drops category icons and keeps the categories', () {
+    final s = imported();
+    s.saveCat(name: 'Pets', style: travel);
+    // Back to v6: categories had an icon name.
+    s.db.execute("ALTER TABLE categories ADD COLUMN icon TEXT NOT NULL DEFAULT 'grid'");
+    s.db.userVersion = 6;
+    final up = Store(s.db, clock: () => now);
+    expect(up.db.userVersion, Store.version);
+    expect([for (final r in up.db.select('PRAGMA table_info(categories)')) r['name']], isNot(contains('icon')));
+    expect((cats.length, cats.last.full, up.catStyle(cats.last)), (12, 'Pets', 'travel'));
   });
 
   test('split: each share counts in its category; one category undoes it', () {
@@ -272,11 +283,11 @@ void main() {
 
   test('categories: rename, add, reorder; kept on reopen', () {
     final s = imported();
-    s.saveCat(key: 'food', name: 'Eating out', style: food, icon: 'restaurant');
+    s.saveCat(key: 'food', name: 'Eating out', style: food);
     expect((catOf('food')!.full, catOf('food')!.short), ('Eating out', 'Eating out'));
-    s.saveCat(name: 'Pets and vet', style: travel, icon: 'pets');
+    s.saveCat(name: 'Pets and vet', style: travel);
     final pets = cats.last;
-    expect((pets.full, pets.short, pets.icon, pets.light.cc), ('Pets and vet', 'Pets', Icons.pets_outlined, travel.light.cc));
+    expect((pets.full, pets.short, pets.light, s.catStyle(pets)), ('Pets and vet', 'Pets', travel.light, 'travel'));
     s.moveCat(pets, 0);
     expect(cats.first, pets);
     s.file(by(s, 'Chai Point').id, pets);
@@ -435,7 +446,7 @@ void main() {
 
   test('delete all data starts over', () {
     final s = imported();
-    s.saveCat(name: 'Pets', style: other, icon: 'pets');
+    s.saveCat(name: 'Pets', style: other);
     s.addBank('Saraswat', 'SARBNK');
     s.setBankOn('HDFC', false);
     s.wipe();
