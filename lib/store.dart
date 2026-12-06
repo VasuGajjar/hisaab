@@ -217,6 +217,7 @@ class Store extends ChangeNotifier {
     db.execute('PRAGMA foreign_keys = ON');
     _migrate();
     _loadCats();
+    _loadCurrency();
     purgeRaw();
   }
 
@@ -379,6 +380,15 @@ class Store extends ChangeNotifier {
   }
 
   set reminderAt(TimeOfDay t) => _set('remindAt', '${t.hour}:${t.minute}');
+
+  /// Amounts are shown in the chosen currency (see [currency]): the
+  /// formatting is global, so the background capture's notifications match.
+  void _loadCurrency() => currency = currencyOf(_get('currency'));
+
+  void setCurrency(Currency c) {
+    currency = c;
+    _set('currency', c.code);
+  }
 
   /// File payees with a remembered category on capture: 0 taps.
   bool get autoFile => _get('autoFile') == '1';
@@ -1346,6 +1356,7 @@ LEFT JOIN sms s ON s.id = t.sms_id''';
     }
     _migrate();
     _loadCats();
+    _loadCurrency();
     notifyListeners();
   }
 
@@ -1358,6 +1369,7 @@ LEFT JOIN sms s ON s.id = t.sms_id''';
       _seedCats();
     });
     _loadCats();
+    _loadCurrency();
     notifyListeners();
   }
 }

@@ -93,6 +93,48 @@ Future<void> importBackup(BuildContext context) async {
   Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const HomeScreen()), (_) => false);
 }
 
+/// Every currency in a sheet; the one picked is what amounts are shown in.
+Future<void> _pickCurrency(BuildContext context) {
+  final s = context.store;
+  return showHSheet<void>(
+    context,
+    (c) => SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [
+            const Text('Currency', style: T.h),
+            Text("Changes how amounts are shown. They aren't converted.", style: T.s.copyWith(color: c.hc.muted)),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final (i, cur) in currencies.indexed)
+                    Opt(
+                      cur.name,
+                      count: cur.tag,
+                      on: cur == currency,
+                      radio: true,
+                      last: i == currencies.length - 1,
+                      onTap: () {
+                        s.setCurrency(cur);
+                        Navigator.pop(c);
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 /// Rows on one card, a hairline between each.
 Widget _group(List<Widget> rows) => HCard(
   child: Column(
@@ -156,6 +198,7 @@ class SettingsScreen extends StatelessWidget {
             link('Tags', '${s.tagsInUse.length}', () => go(const TagsScreen())),
             link('Remembered payees', '${s.ruleCount}', () => go(const RulesScreen())),
             link('Accounts', [...banks, 'Cash'].join(' · '), () => go(const OwnAccountsScreen())),
+            link('Currency', currency.tag, () => _pickCurrency(context)),
           ]),
           const SecLabel('Capture'),
           _group([

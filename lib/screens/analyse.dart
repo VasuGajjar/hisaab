@@ -25,6 +25,9 @@ enum _Amt { any, low, mid, high, custom }
 enum _Note { any, has, none }
 
 String _inr(int p) => rupees(p, dec: p % 100 != 0);
+
+/// Whole units, no paise: 250 → "₹250".
+String _whole(int n) => rupees(n * 100, dec: false);
 String _plural(int n, String one) => '$n $one${n == 1 ? '' : 's'}';
 
 /// The category filter keys a payment answers to.
@@ -76,11 +79,12 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
     _Date.custom: 'Custom range',
   };
 
-  static const _amts = {
+  // A getter: the labels carry the chosen currency.
+  static Map<_Amt, String> get _amts => {
     _Amt.any: 'Any amount',
-    _Amt.low: 'Under ₹250',
-    _Amt.mid: '₹250 – ₹1,000',
-    _Amt.high: 'Over ₹1,000',
+    _Amt.low: 'Under ${_whole(250)}',
+    _Amt.mid: '${_whole(250)} – ${_whole(1000)}',
+    _Amt.high: 'Over ${_whole(1000)}',
     _Amt.custom: 'Custom range',
   };
 
@@ -115,10 +119,9 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
   String _amtLabel() {
     if (_amt != _Amt.custom) return _amts[_amt]!;
     final (lo, hi) = _bounds;
-    String r(double v) => '₹${groupIN(v.round())}';
-    if (lo != null && hi != null) return '${r(lo)} – ${r(hi)}';
-    if (lo != null) return '${r(lo)} or more';
-    if (hi != null) return 'Up to ${r(hi)}';
+    if (lo != null && hi != null) return '${_whole(lo.round())} – ${_whole(hi.round())}';
+    if (lo != null) return '${_whole(lo.round())} or more';
+    if (hi != null) return 'Up to ${_whole(hi.round())}';
     return 'Custom range';
   }
 
@@ -987,9 +990,9 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
         Row(
           spacing: 12,
           children: [
-            box('Min ₹', _min, '0'),
+            box('Min ${currency.symbol.trim()}', _min, '0'),
             Text('–', style: TextStyle(color: hc.faint)),
-            box('Max ₹', _max, 'no limit'),
+            box('Max ${currency.symbol.trim()}', _max, 'no limit'),
           ],
         ),
         ExcludeSemantics(
@@ -1018,7 +1021,7 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            for (final l in const ['₹0', '₹1,000', '₹2,000+'])
+            for (final l in [_whole(0), _whole(1000), '${_whole(2000)}+'])
               Text(l, style: T.s.merge(T.num).copyWith(color: hc.faint)),
           ],
         ),
@@ -1026,10 +1029,10 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final (l, h, label) in const [
-              ('0', '250', '₹0–250'),
-              ('250', '1000', '₹250–1,000'),
-              ('1000', '', '₹1,000+'),
+            for (final (l, h, label) in [
+              ('0', '250', '${_whole(0)}–250'),
+              ('250', '1000', '${_whole(250)}–1,000'),
+              ('1000', '', '${_whole(1000)}+'),
             ])
               HChip(
                 label,

@@ -1063,7 +1063,7 @@ class _AmountField extends StatelessWidget {
       textBaseline: TextBaseline.alphabetic,
       spacing: 4,
       children: [
-        Text('₹', style: TextStyle(fontSize: 28, color: hc.faint)),
+        Text(currency.symbol.trim(), style: TextStyle(fontSize: 28, color: hc.faint)),
         IntrinsicWidth(
           child: Semantics(
             label: 'Amount',

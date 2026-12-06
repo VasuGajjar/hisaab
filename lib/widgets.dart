@@ -510,7 +510,7 @@ class _TabSwitchState extends State<TabSwitch> {
 /// xl: the Entry screen's amount. ml: Home's Expense and Income cards.
 enum AmtSize { xl, ml }
 
-/// ₹ / rupees / paise spans with tabular figures; the paise are faint.
+/// Symbol / whole units / paise spans with tabular figures; the paise are faint.
 class AmountText extends StatelessWidget {
   const AmountText(this.paise, {super.key, required this.size, this.color});
 
@@ -530,7 +530,7 @@ class AmountText extends StatelessWidget {
       TextSpan(
         style: T.num.copyWith(fontSize: fs, height: h / fs, letterSpacing: ls, fontWeight: w, color: color ?? hc.ink),
         children: [
-          TextSpan(text: '₹$i'),
+          TextSpan(text: '${currency.symbol}$i'),
           TextSpan(
             text: d,
             style: TextStyle(fontSize: dec, color: hc.faint),

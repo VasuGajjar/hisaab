@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data.dart';
+import 'package:tracker/format.dart';
 import 'package:tracker/capture.dart';
 import 'package:tracker/sms.dart';
 import 'package:tracker/store.dart';
@@ -449,7 +450,10 @@ void main() {
     s.saveCat(name: 'Pets', style: other);
     s.addBank('Saraswat', 'SARBNK');
     s.setBankOn('HDFC', false);
+    s.setCurrency(currencyOf('GBP'));
+    addTearDown(() => currency = currencies.first);
     s.wipe();
+    expect(currency.code, 'INR');
     expect((s.onboarded, s.isEmpty, cats.length, s.banks.length, s.banksOn, s.allAccounts.isEmpty),
         (false, true, 11, builtInBanks.length, builtInBanks.length, true));
   });}

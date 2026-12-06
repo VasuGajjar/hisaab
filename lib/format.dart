@@ -1,4 +1,4 @@
-// Pure Dart formatting: en_IN money grouping, dates, typed amounts.
+// Pure Dart formatting: money in the chosen currency, dates, typed amounts.
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -17,14 +17,62 @@ String groupIN(int n) {
   return '$sign$b,${s.substring(s.length - 3)}';
 }
 
+/// Thousands grouping: 125000 → "125,000".
+String group3(int n) {
+  final s = n.abs().toString();
+  final b = StringBuffer(n < 0 ? '-' : '');
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+    b.write(s[i]);
+  }
+  return '$b';
+}
+
+/// What amounts are shown in. Only the symbol and grouping change: amounts
+/// are stored in hundredths ("paise") and never converted.
+class Currency {
+  const Currency(this.code, this.symbol, this.name, {this.lakh = false});
+  final String code, name;
+
+  /// Written before the amount, with a space when it's letters: "AED ".
+  final String symbol;
+
+  /// en_IN grouping (1,25,000) rather than 125,000.
+  final bool lakh;
+
+  /// "₹ INR", or just "AED" when the code is the symbol.
+  String get tag => symbol.trim() == code ? code : '${symbol.trim()} $code';
+}
+
+const currencies = [
+  Currency('INR', '₹', 'Indian rupee', lakh: true),
+  Currency('USD', r'$', 'US dollar'),
+  Currency('EUR', '€', 'Euro'),
+  Currency('GBP', '£', 'British pound'),
+  Currency('AED', 'AED ', 'UAE dirham'),
+  Currency('SGD', r'S$', 'Singapore dollar'),
+  Currency('AUD', r'A$', 'Australian dollar'),
+  Currency('CAD', r'C$', 'Canadian dollar'),
+  Currency('NZD', r'NZ$', 'New Zealand dollar'),
+];
+
+/// [code]'s currency; rupees for none, or one this build doesn't know.
+Currency currencyOf(String? code) => currencies.firstWhere((c) => c.code == code, orElse: () => currencies.first);
+
+/// The currency every amount is shown in. The Store sets it from settings.
+Currency currency = currencies.first;
+
+/// Grouped the chosen currency's way.
+String group(int n) => currency.lakh ? groupIN(n) : group3(n);
+
 /// Paise → ("14,366", ".90").
 (String, String) money(int paise) =>
-    (groupIN(paise.abs() ~/ 100), '.${(paise.abs() % 100).toString().padLeft(2, '0')}');
+    (group(paise.abs() ~/ 100), '.${(paise.abs() % 100).toString().padLeft(2, '0')}');
 
-/// Paise → "₹1,326.40".
+/// Paise → "₹1,326.40", in the chosen currency.
 String rupees(int paise, {bool dec = true}) {
   final (i, d) = money(paise);
-  return '₹$i${dec ? d : ''}';
+  return '${currency.symbol}$i${dec ? d : ''}';
 }
 
 String time12(DateTime t) {

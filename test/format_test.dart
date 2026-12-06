@@ -13,6 +13,22 @@ void main() {
     expect(rupees(1436690, dec: false), '₹14,366');
   });
 
+  test('currencies: symbol and grouping change, amounts do not', () {
+    addTearDown(() => currency = currencies.first);
+    expect(group3(0), '0');
+    expect(group3(999), '999');
+    expect(group3(1234567), '1,234,567');
+    expect(group3(-125000), '-125,000');
+    expect(currencyOf(null).code, 'INR');
+    expect(currencyOf('XYZ').code, 'INR'); // one a later build dropped
+    expect((currencyOf('INR').tag, currencyOf('AED').tag), ('₹ INR', 'AED'));
+    currency = currencyOf('USD');
+    expect(rupees(12500000), r'$125,000.00');
+    expect(money(132640), ('1,326', '.40'));
+    currency = currencyOf('AED');
+    expect(rupees(45000, dec: false), 'AED 450');
+  });
+
   test('dates', () {
     final t = DateTime(2026, 11, 8, 13, 42);
     expect(time12(t), '1:42 pm');

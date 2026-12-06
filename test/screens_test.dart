@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data.dart';
 import 'package:tracker/capture.dart';
+import 'package:tracker/format.dart';
 import 'package:tracker/screens/analyse.dart';
 import 'package:tracker/screens/entry.dart';
 import 'package:tracker/screens/home.dart';
@@ -432,6 +433,20 @@ void main() {
       }
       await tap(tester, find.text('Keep raw SMS'));
       expect(s.keepRaw, isFalse);
+    });
+
+    testWidgets('settings: pick a currency (${b.name})', (tester) async {
+      addTearDown(() => currency = currencies.first);
+      final s = await pump(tester, (imported(), const SettingsScreen()));
+      await tester.tap(find.text('₹ INR'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('British pound'));
+      await tester.pumpAndSettle();
+      expect(find.text('£ GBP'), findsOneWidget); // the row, the sheet gone
+      expect(rupees(132640), '£1,326.40');
+      currency = currencies.first;
+      expect(Store(s.db).isEmpty, isFalse); // opened again: read back from settings
+      expect(currency.code, 'GBP');
     });
 
     testWidgets('about: a link nothing can open is copied (${b.name})', (tester) async {
