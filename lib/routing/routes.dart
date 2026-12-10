@@ -8,7 +8,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tracker/ui/analyse/view_models/analyse_cubit.dart';
 import 'package:tracker/ui/analyse/view_models/analyse_filters.dart';
 import 'package:tracker/ui/analyse/widgets/analyse_screen.dart';
-import 'package:tracker/screens/onboarding.dart';
+import 'package:tracker/ui/onboarding/view_models/onboarding_cubit.dart';
+import 'package:tracker/ui/onboarding/widgets/onboarding_screen.dart';
 import 'package:tracker/ui/core/ui/snack.dart';
 import 'package:tracker/ui/dashboard/view_models/dashboard_cubit.dart';
 import 'package:tracker/ui/dashboard/widgets/dashboard_screen.dart';
@@ -28,13 +29,15 @@ import 'package:tracker/ui/settings/widgets/settings_screen.dart';
 import 'package:tracker/ui/settings/widgets/tags_screen.dart';
 
 abstract final class Routes {
-  // ponytail: these are still plain screens, until they get cubits.
   static Widget analyse({Set<String> cats = const {}, AnalyseView view = AnalyseView.list}) => BlocProvider(
     create: (c) => AnalyseCubit(c.read(), c.read(), cats: cats, view: view),
     child: const AnalyseScreen(),
   );
 
-  static Widget onboarding() => const OnboardingScreen();
+  static Widget onboarding() => BlocProvider(
+    create: (c) => OnboardingCubit(c.read(), c.read(), c.read(), c.read()),
+    child: const OnboardingScreen(),
+  );
 
   static Widget dashboard() => BlocProvider(
     create: (c) => DashboardCubit(c.read(), c.read(), c.read(), c.read()),

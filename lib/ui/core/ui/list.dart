@@ -297,33 +297,6 @@ class Seal extends StatelessWidget {
   );
 }
 
-/// Onboarding's five step dashes.
-class Steps extends StatelessWidget {
-  const Steps(this.at, {super.key});
-  final int at;
-  static const of = 5;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Step ${at + 1} of $of',
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 6,
-      children: [
-        for (var i = 0; i < of; i++)
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            width: i == at ? 28 : 16,
-            height: 4,
-            decoration: BoxDecoration(
-              color: i == at ? context.hc.ink : context.hc.line,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-      ],
-    ),
-  );
-}
 
 /// Rows on one card, a hairline between each.
 class CardGroup extends StatelessWidget {

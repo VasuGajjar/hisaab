@@ -14,7 +14,6 @@ import 'package:tracker/utils/format.dart';
 import 'package:tracker/ui/analyse/view_models/analyse_filters.dart';
 import 'package:tracker/screens/entry.dart';
 import 'package:tracker/routing/routes.dart';
-import 'package:tracker/screens/onboarding.dart';
 import 'package:tracker/data/services/sms_parser.dart';
 import 'package:tracker/config/dependencies.dart';
 import 'package:tracker/ui/core/themes/theme.dart';
@@ -342,7 +341,7 @@ void main() {
     });
 
     testWidgets('onboarding, all steps, importing the month (${b.name})', (tester) async {
-      final s = await pump(tester, (Ledger.memory(clock: () => now), const OnboardingScreen()));
+      final s = await pump(tester, (Ledger.memory(clock: () => now), Routes.onboarding()));
       for (final next in ['Get started', 'Allow SMS access', 'Allow notifications', 'Remind me at 9:30 pm']) {
         await tester.tap(find.text(next));
         await tester.pumpAndSettle();
