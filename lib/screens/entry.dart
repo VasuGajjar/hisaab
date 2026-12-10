@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:tracker/data/models/category.dart';
 import 'package:tracker/data/models/txn.dart';
 import 'package:tracker/utils/format.dart';
-import 'package:tracker/store.dart';
+import 'package:tracker/config/dependencies.dart';
 import 'package:tracker/ui/core/themes/theme.dart';
 import 'package:tracker/ui/core/ui/button.dart';
 import 'package:tracker/ui/core/ui/chips.dart';
@@ -54,7 +54,7 @@ Future<Cat?> pickCategory(BuildContext context, {Cat? selected}) => showHSheet<C
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
       child: Builder(
         builder: (c) {
-          c.store; // rebuild after "New" adds a category
+          c.ledger; // rebuild after "New" adds a category
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,8 +147,8 @@ class _EntrySheetState extends State<EntrySheet> {
     if (widget.mode != EntryMode.queue) {
       return _Entry(mode: widget.mode, t: widget.t, done: (msg, _, _) => Navigator.pop(context, msg));
     }
-    final s = context.store;
-    final pending = [for (final t in s.queue()) t.id];
+    final s = context.ledger;
+    final pending = [for (final t in s.transactions.queue()) t.id];
     final ids = _ids ??= pending;
     final seen = {for (final (t, _, _) in _done) t.id};
     // Filing a payee with remember files their later items too: those count as done.
@@ -157,11 +157,11 @@ class _EntrySheetState extends State<EntrySheet> {
         if (!seen.contains(id) && pending.contains(id)) id,
     ];
     final n = ids.length, idx = n - left.length;
-    final q = left.isEmpty ? null : s.txn(left.first);
+    final q = left.isEmpty ? null : s.transactions.txn(left.first);
     if (q == null) {
       return _summary(context, n, [
         for (final id in ids)
-          if (!seen.contains(id) && !pending.contains(id)) ?s.txn(id),
+          if (!seen.contains(id) && !pending.contains(id)) ?s.transactions.txn(id),
       ]);
     }
     return _Entry(
@@ -185,7 +185,7 @@ class _EntrySheetState extends State<EntrySheet> {
 
   /// [auto]: items filed along with an earlier one from the same payee.
   Widget _summary(BuildContext context, int n, List<Txn> auto) {
-    final hc = context.hc, s = context.store, at = s.reminderAt;
+    final hc = context.hc, s = context.ledger, at = s.settings.reminderAt;
     List<Txn> by(_Outcome o) => [
       for (final (t, x, _) in _done)
         if (x == o) t,
@@ -271,7 +271,7 @@ class _EntrySheetState extends State<EntrySheet> {
               ),
             ],
           ),
-          if (s.reminderOn)
+          if (s.settings.reminderOn)
             Padding(
               padding: const EdgeInsets.only(top: 16),
               child: Text(
@@ -310,7 +310,7 @@ class _EntryState extends State<_Entry> {
   late final Set<Cat> _sel = switch (m) {
     EntryMode.edit when t!.status == TxnStatus.filed =>
       t!.splits.length > 1 ? {for (final (c, _) in t!.splits) c} : {?t!.cat},
-    EntryMode.dup => {?catOf(context.store.ruleOf(t!.id))},
+    EntryMode.dup => {?catOf(context.ledger.categories.ruleOf(t!.id))},
     _ => <Cat>{},
   };
 
@@ -330,18 +330,18 @@ class _EntryState extends State<_Entry> {
   late bool _cash = t?.source != 'other';
   late int? _account = t?.accountId;
   String _typed = '';
-  late TimeOfDay _time = TimeOfDay.fromDateTime(context.store.now());
-  late DateTime _day = dayStart(context.store.now());
+  late TimeOfDay _time = TimeOfDay.fromDateTime(context.ledger.now());
+  late DateTime _day = dayStart(context.ledger.now());
 
   /// Dup mode: the first SMS, which stays the source.
-  late final Txn? _first = m == EntryMode.dup && t!.dupOf != null ? context.store.txn(t!.dupOf!) : null;
+  late final Txn? _first = m == EntryMode.dup && t!.dupOf != null ? context.ledger.transactions.txn(t!.dupOf!) : null;
 
   /// Credit mode: the spend it refunds, linked already or likely.
   late final Txn? _match = m != EntryMode.credit
       ? null
       : t!.refundOf != null
-      ? context.store.txn(t!.refundOf!)
-      : context.store.refundMatch(t!);
+      ? context.ledger.transactions.txn(t!.refundOf!)
+      : context.ledger.transactions.refundMatch(t!);
   late String _money = t?.creditKind ?? (_match != null ? 'refund' : 'moneyBack');
 
   String get _payee => _name.trim().isEmpty ? t!.name : _name.trim();
@@ -360,16 +360,16 @@ class _EntryState extends State<_Entry> {
   }
 
   /// Undo for [t] and, in dup mode, the first SMS too.
-  VoidCallback _undoPoint(Store s) {
-    final a = s.undoPoint(t!.id), f = _first, b = f == null ? null : s.undoPoint(f.id);
+  VoidCallback _undoPoint(Ledger s) {
+    final a = s.transactions.undoPoint(t!.id), f = _first, b = f == null ? null : s.transactions.undoPoint(f.id);
     return () {
       a();
       b?.call();
     };
   }
 
-  void _rename(Store s) {
-    if (_payee != t!.name) s.rename(t!.id, _payee);
+  void _rename(Ledger s) {
+    if (_payee != t!.name) s.transactions.rename(t!.id, _payee);
   }
 
   /// Save's label when it can't save yet; null when it can.
@@ -392,28 +392,28 @@ class _EntryState extends State<_Entry> {
   };
 
   void _save([Set<Cat>? only]) {
-    final s = context.store, cats = (only ?? _sel).toList(), note = _note, tags = _tags;
+    final s = context.ledger, cats = (only ?? _sel).toList(), note = _note, tags = _tags;
     final t = this.t;
     final undo = t == null ? () {} : _undoPoint(s);
     switch (m) {
       case EntryMode.capture:
         _rename(s);
-        final more = s.fileAll(t!.id, cats, remember: _remember, note: note, tags: tags);
+        final more = s.transactions.fileAll(t!.id, cats, remember: _remember, note: note, tags: tags);
         widget.done(filedMsg(_payee, cats, more), _Outcome.filed, undo);
       case EntryMode.edit:
         _rename(s);
-        if (t!.manual) s.setPaidWith(t.id, cash: _cash, account: _account);
+        if (t!.manual) s.transactions.setPaidWith(t.id, cash: _cash, account: _account);
         final split = {for (final (c, _) in t.splits) c};
         if (cats.isEmpty || (split.length > 1 && split.length == cats.length && split.containsAll(cats))) {
-          s.saveDetails(t.id, note: note, tags: tags, reimb: _reimb);
+          s.transactions.saveDetails(t.id, note: note, tags: tags, reimb: _reimb);
         } else {
-          s.fileAll(t.id, cats, remember: _remember, note: note, tags: tags, reimb: _reimb);
+          s.transactions.fileAll(t.id, cats, remember: _remember, note: note, tags: tags, reimb: _reimb);
         }
         widget.done('Changes saved · $_payee', _Outcome.filed, undo);
       case EntryMode.manual:
         final paise = amountPaise(_typed);
         final income = _income ? _incomeKinds.firstWhere((k) => k.$1 == _kind) : null;
-        final id = s.addManual(
+        final id = s.transactions.addManual(
           paise: paise,
           cats: income == null ? cats : const [],
           income: income == null ? null : (income.$2, income.$1),
@@ -423,7 +423,7 @@ class _EntryState extends State<_Entry> {
           payee: _name,
           at: DateTime(_day.year, _day.month, _day.day, _time.hour, _time.minute),
         );
-        if (tags.isNotEmpty) s.saveDetails(id, tags: tags);
+        if (tags.isNotEmpty) s.transactions.saveDetails(id, tags: tags);
         final amt = rupees(paise, dec: paise % 100 != 0);
         widget.done(
           income != null
@@ -434,8 +434,8 @@ class _EntryState extends State<_Entry> {
         );
       case EntryMode.gaps:
         final name = _name.trim(), amt = rupees(t!.paise, dec: t.paise % 100 != 0);
-        final more = s.fillUnread(t.id, out: _out, name: name, cats: _out ? cats : const [], learn: _learn);
-        if (note.isNotEmpty || tags.isNotEmpty) s.saveDetails(t.id, note: note, tags: tags);
+        final more = s.transactions.fillUnread(t.id, out: _out, name: name, cats: _out ? cats : const [], learn: _learn);
+        if (note.isNotEmpty || tags.isNotEmpty) s.transactions.saveDetails(t.id, note: note, tags: tags);
         final also = more == 0 ? '' : ', with $more more like it';
         widget.done(
           _out ? '$amt to $name filed as ${catNames(cats)}$also' : '$amt from $name saved$also',
@@ -445,34 +445,34 @@ class _EntryState extends State<_Entry> {
       case EntryMode.dup:
         final f = _first;
         if (_dup == _Dup.merged && f != null) {
-          s.mergeDup(t!.id);
-          s.fileAll(f.id, cats, note: note, tags: tags);
+          s.transactions.mergeDup(t!.id);
+          s.transactions.fileAll(f.id, cats, note: note, tags: tags);
           widget.done('${f.name} filed · counted once', _Outcome.merged, undo);
         } else {
-          s.keepBoth(t!.id);
-          if (f != null) s.fileAll(f.id, cats, note: note, tags: tags);
-          s.fileAll(t.id, cats, note: note, tags: tags);
+          s.transactions.keepBoth(t!.id);
+          if (f != null) s.transactions.fileAll(f.id, cats, note: note, tags: tags);
+          s.transactions.fileAll(t.id, cats, note: note, tags: tags);
           widget.done('Both ${t.name} payments filed', _Outcome.keptBoth, undo);
         }
       case EntryMode.credit:
         if (t!.manual) {
           _rename(s);
-          s.setPaidWith(t.id, cash: _cash, account: _account);
+          s.transactions.setPaidWith(t.id, cash: _cash, account: _account);
         }
         final mt = _match;
         final String msg;
         if (_money == 'refund' && mt != null) {
-          s.linkRefund(t.id, mt.id);
+          s.transactions.linkRefund(t.id, mt.id);
           msg = 'Linked · ${mt.cat?.full ?? 'your spend'} is ${rupees(t.paise, dec: false)} lower';
         } else if (_money == 'ignore') {
-          s.ignore(t.id);
+          s.transactions.ignore(t.id);
           msg = 'Left out of totals';
         } else {
           final income = _money == 'income';
-          s.explainCredit(t.id, income ? 'income' : 'moneyBack');
+          s.transactions.explainCredit(t.id, income ? 'income' : 'moneyBack');
           msg = income ? 'Saved as income' : 'Saved as money back';
         }
-        if (note.isNotEmpty || tags.isNotEmpty) s.saveDetails(t.id, note: note, tags: tags);
+        if (note.isNotEmpty || tags.isNotEmpty) s.transactions.saveDetails(t.id, note: note, tags: tags);
         widget.done(msg, _Outcome.filed, undo);
       case EntryMode.queue:
         break;
@@ -480,18 +480,18 @@ class _EntryState extends State<_Entry> {
   }
 
   void _notExpense() {
-    final s = context.store, t = this.t!, f = _first, undo = _undoPoint(s);
+    final s = context.ledger, t = this.t!, f = _first, undo = _undoPoint(s);
     _rename(s);
     if (m == EntryMode.dup) {
       if (_dup == _Dup.kept || f == null) {
-        s.keepBoth(t.id);
-        s.ignore(t.id);
+        s.transactions.keepBoth(t.id);
+        s.transactions.ignore(t.id);
       } else {
-        s.mergeDup(t.id);
+        s.transactions.mergeDup(t.id);
       }
-      if (f != null) s.ignore(f.id);
+      if (f != null) s.transactions.ignore(f.id);
     } else {
-      s.ignore(t.id);
+      s.transactions.ignore(t.id);
     }
     widget.done('$_payee marked not an expense', _Outcome.notExpense, undo);
   }
@@ -518,8 +518,8 @@ class _EntryState extends State<_Entry> {
       ),
     );
     if (sure != true || !mounted) return;
-    final s = context.store, undo = _undoPoint(s);
-    s.deleteTxn(t.id);
+    final s = context.ledger, undo = _undoPoint(s);
+    s.transactions.deleteTxn(t.id);
     widget.done(t.status == TxnStatus.unread ? 'SMS deleted' : '${t.name} deleted', _Outcome.deleted, undo);
   }
 
@@ -534,7 +534,7 @@ class _EntryState extends State<_Entry> {
   }
 
   Future<void> _pickWhen() async {
-    final now = context.store.now();
+    final now = context.ledger.now();
     final d = await showDatePicker(
       context: context,
       firstDate: DateTime(2000),
@@ -679,7 +679,7 @@ class _EntryState extends State<_Entry> {
 
   /// Typed in: cash, or which account (a UPI payment the bank sent no SMS for).
   Widget _paidWith(BuildContext context) {
-    final accounts = context.store.allAccounts;
+    final accounts = context.ledger.accounts.all;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
@@ -717,7 +717,7 @@ class _EntryState extends State<_Entry> {
   List<Widget> _facts(BuildContext context) {
     final hc = context.hc, t = this.t;
     if (m == EntryMode.manual) {
-      final now = context.store.now();
+      final now = context.ledger.now();
       return [
         Seg<bool>(
           label: 'Money in or out',
@@ -795,7 +795,7 @@ class _EntryState extends State<_Entry> {
 
   // Slot: what it means to you.
   List<Widget> _details(BuildContext context) {
-    final hc = context.hc, s = context.store, t = this.t;
+    final hc = context.hc, s = context.ledger, t = this.t;
     final hint = q
         ? (_ready ? 'tap to file & next' : '')
         : switch (m) {
@@ -871,7 +871,7 @@ class _EntryState extends State<_Entry> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final tag in {..._tags, ...s.tagsInUse})
+              for (final tag in {..._tags, ...s.transactions.tagsInUse})
                 HChip(
                   '# $tag',
                   kind: _tags.contains(tag) ? ChipKind.tagSel : ChipKind.tag,

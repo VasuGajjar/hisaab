@@ -3,10 +3,10 @@
 // Analyse.
 import 'package:flutter/material.dart';
 
-import 'package:tracker/capture.dart';
+import 'package:tracker/data/models/summary.dart';
 import 'package:tracker/data/models/txn.dart';
 import 'package:tracker/utils/format.dart';
-import 'package:tracker/store.dart';
+import 'package:tracker/config/dependencies.dart';
 import 'package:tracker/ui/core/themes/theme.dart';
 import 'package:tracker/ui/core/ui/button.dart';
 import 'package:tracker/ui/core/ui/controls.dart';
@@ -69,10 +69,8 @@ class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
 
   Future<void> _turnOn() async {
-    final s = context.store;
-    if (await requestSmsPermission()) {
-      s.turnOnSms(await readInbox(s.inboxFrom, now: s.now()));
-    } else if (mounted) {
+    final capture = context.ledger.capture;
+    if (!await capture.enableSms() && mounted) {
       toast(context, 'Allow SMS for Hisaab in Android settings, then tap Turn on again.');
     }
   }
@@ -81,10 +79,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final hc = context.hc, s = context.store, now = s.now();
-    final rows = s.between(monthStart(now), nextMonth(now));
-    final sum = Summary(rows, s.txn), queue = s.queue();
-    final empty = s.isEmpty;
+    final hc = context.hc, s = context.ledger, now = s.now();
+    final rows = s.transactions.between(monthStart(now), nextMonth(now));
+    final sum = Summary(rows, s.transactions.txn), queue = s.transactions.queue();
+    final empty = s.transactions.isEmpty;
 
     return Scaffold(
       backgroundColor: hc.bg,
@@ -130,7 +128,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: ListView(
                   padding: EdgeInsets.fromLTRB(24, 0, 24, 104 + MediaQuery.paddingOf(context).bottom),
                   children: [
-                    if (!s.smsOn)
+                    if (!s.settings.smsOn)
                       Padding(
                         padding: const EdgeInsets.only(top: 16),
                         child: _SmsOff(onTurnOn: _turnOn),
@@ -141,7 +139,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: _tab == 0
                             ? [
-                                if (empty && s.smsOn)
+                                if (empty && s.settings.smsOn)
                                   const _Waiting4First()
                                 else if (rows.isEmpty)
                                   EmptyState(
@@ -351,7 +349,7 @@ class _SmsOff extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = context.store, last = s.lastCapture;
+    final s = context.ledger, last = s.transactions.lastCapture;
     return HBanner(
       tone: BannerTone.err,
       icon: Icons.sms_failed_outlined,
@@ -376,7 +374,7 @@ class _Waiting4First extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = context.store, accounts = s.accounts, at = s.reminderAt;
+    final s = context.ledger, accounts = s.accounts.labels, at = s.settings.reminderAt;
     return Column(
       children: [
         const EmptyState(
@@ -395,7 +393,7 @@ class _Waiting4First extends StatelessWidget {
               ),
               const LiDivider(),
               Li(
-                title: s.reminderOn
+                title: s.settings.reminderOn
                     ? 'Check-in at ${time12(DateTime(2026, 1, 1, at.hour, at.minute))}'
                     : 'Daily check-in is off',
                 sub: 'Daily, change in Settings',

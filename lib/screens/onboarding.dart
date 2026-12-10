@@ -4,10 +4,9 @@ import 'package:flutter/material.dart';
 
 import 'package:tracker/data/models/category.dart';
 import 'package:tracker/utils/format.dart';
-import 'package:tracker/capture.dart';
 import 'package:tracker/screens/home.dart';
 import 'package:tracker/data/services/sms_parser.dart';
-import 'package:tracker/store.dart';
+import 'package:tracker/config/dependencies.dart';
 import 'package:tracker/ui/core/themes/theme.dart';
 import 'package:tracker/ui/core/ui/chips.dart';
 import 'package:tracker/ui/core/ui/controls.dart';
@@ -41,23 +40,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   /// Denied: finish now, with SMS off; Home then offers "Turn on".
   Future<void> _allowSms() async {
-    final now = context.store.now();
-    if (!await requestSmsPermission()) {
-      if (mounted) _finish(sms: false);
-      return;
-    }
-    final inbox = await readInbox(now.subtract(const Duration(days: 90)), now: now);
+    final scan = await context.ledger.capture.scanForOnboarding();
     if (!mounted) return;
+    if (scan == null) return _finish(sms: false);
     setState(() {
-      _inbox = inbox;
-      _found = scanInbox(inbox);
+      _inbox = scan.inbox;
+      _found = scan.found;
       _step++;
     });
   }
 
   void _finish({required bool sms}) {
-    final s = context.store, now = s.now();
-    s.finishOnboarding(
+    final s = context.ledger, now = s.now();
+    s.capture.finishOnboarding(
       sms: sms,
       since: sms && !_fromToday ? monthStart(now) : now,
       found: _found,
@@ -338,7 +333,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       [
         FilledButton(
           onPressed: () async {
-            _notify = await requestNotificationPermission();
+            _notify = await context.ledger.settings.requestNotifications();
             _next();
           },
           child: const Text('Allow notifications'),
@@ -455,7 +450,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         FilledButton(
           onPressed: () {
             // Without notification access the check-in can't show; Settings turns it on later.
-            context.store
+            context.ledger.settings
               ..reminderAt = _time
               ..reminderOn = _notify;
             _next();
@@ -467,7 +462,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   (Widget, List<Widget>) _accounts(BuildContext context) {
-    final hc = context.hc, now = context.store.now();
+    final hc = context.hc, now = context.ledger.now();
     final banks = _found.where((f) => !f.bank.dupOnly).length;
     final importable = paymentsSince(_inbox, monthStart(now));
     Widget sw(Found f, String label) => Semantics(

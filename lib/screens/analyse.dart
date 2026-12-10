@@ -7,9 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:tracker/data/models/category.dart';
+import 'package:tracker/data/models/summary.dart';
 import 'package:tracker/data/models/txn.dart';
 import 'package:tracker/utils/format.dart';
-import 'package:tracker/store.dart';
+import 'package:tracker/config/dependencies.dart';
 import 'package:tracker/ui/core/themes/theme.dart';
 import 'package:tracker/ui/core/ui/button.dart';
 import 'package:tracker/ui/core/ui/charts.dart';
@@ -61,7 +62,7 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
   String _q = '';
   _Date _date = _Date.month;
   DateTime? _from, _to; // a custom range, both days included
-  late DateTime _calMonth = monthStart(context.store.now());
+  late DateTime _calMonth = monthStart(context.ledger.now());
   late Set<String> _cats = {...widget.cats};
   final _tags = <String>{}, _accts = <String>{};
   _Note _note = _Note.any;
@@ -195,10 +196,10 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final hc = context.hc, s = context.store, now = s.now();
+    final hc = context.hc, s = context.ledger, now = s.now();
     final (from, to) = _span(now);
-    final rows = s.between(from, to).where(_keep).toList();
-    final sum = Summary(rows, s.txn);
+    final rows = s.transactions.between(from, to).where(_keep).toList();
+    final sum = Summary(rows, s.transactions.txn);
     final chips = <(String, String, bool)>[
       ('date', _dateLabel(), _date != _Date.month),
       ('cat', _multi(_cats, 'Category', _catName), _cats.isNotEmpty),
@@ -351,7 +352,7 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
 
   /// Spend per day (per week or month for longer spans), its average, and
   /// how it compares with the period before.
-  List<Widget> _daily(BuildContext context, Store s, List<Txn> rows, DateTime from, DateTime to, DateTime now) {
+  List<Widget> _daily(BuildContext context, Ledger s, List<Txn> rows, DateTime from, DateTime to, DateTime now) {
     final hc = context.hc, today = dayStart(now);
     final end = to.isAfter(today) ? DateTime(today.year, today.month, today.day + 1) : to;
     final days = math.max(1, (end.difference(from).inHours / 24).round());
@@ -370,7 +371,7 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
     }
     final values = [
       for (final (a, b, _) in buckets)
-        Summary(rows.where((t) => !t.when.isBefore(a) && t.when.isBefore(b)), s.txn).spent,
+        Summary(rows.where((t) => !t.when.isBefore(a) && t.when.isBefore(b)), s.transactions.txn).spent,
     ];
     final hi = buckets.indexWhere((b) => !now.isBefore(b.$1) && now.isBefore(b.$2));
     final past = [
@@ -378,7 +379,7 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
         if (!a.isAfter(now)) values[i],
     ];
     final avg = past.isEmpty ? 0 : past.fold(0, (x, v) => x + v) ~/ past.length;
-    final spent = Summary(rows, s.txn).spent;
+    final spent = Summary(rows, s.transactions.txn).spent;
     final peak = values.isEmpty ? 0 : values.reduce(math.max);
     final peakAt = values.indexOf(peak);
 
@@ -387,7 +388,7 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
     final (pFrom, pTo) = monthly
         ? (DateTime(from.year, from.month - 1, from.day), DateTime(end.year, end.month - 1, end.day))
         : (from.subtract(end.difference(from)), from);
-    final before = Summary(s.between(pFrom, pTo).where(_keep), s.txn).spent;
+    final before = Summary(s.transactions.between(pFrom, pTo).where(_keep), s.transactions.txn).spent;
     final change = before == 0 ? null : (spent - before) * 100 / before;
 
     final title = switch (unit) {
@@ -434,12 +435,12 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
   };
 
   /// Money in and out over the last 12 months, whatever the date filter.
-  List<Widget> _monthly(BuildContext context, Store s, DateTime now) {
+  List<Widget> _monthly(BuildContext context, Ledger s, DateTime now) {
     final hc = context.hc;
     final months = [for (var i = 11; i >= 0; i--) DateTime(now.year, now.month - i)];
-    final all = s.between(months.first, nextMonth(now)).where(_keep).toList();
+    final all = s.transactions.between(months.first, nextMonth(now)).where(_keep).toList();
     final sums = [
-      for (final m in months) Summary(all.where((t) => !t.when.isBefore(m) && t.when.isBefore(nextMonth(m))), s.txn),
+      for (final m in months) Summary(all.where((t) => !t.when.isBefore(m) && t.when.isBefore(nextMonth(m))), s.transactions.txn),
     ];
     final out = [for (final x in sums) x.spent], inn = [for (final x in sums) x.inflow];
     if (all.isEmpty) return [const EmptyState(title: 'Nothing here', text: 'Nothing matches these filters.')];
@@ -608,14 +609,14 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
     ];
   }
 
-  List<Widget> _accounts(BuildContext context, Store s, List<Txn> rows) {
+  List<Widget> _accounts(BuildContext context, Ledger s, List<Txn> rows) {
     final hc = context.hc;
     final by = <String, List<Txn>>{};
     for (final t in rows) {
       by.putIfAbsent(t.acct.isEmpty ? 'Unknown account' : t.acct, () => []).add(t);
     }
     final list = [
-      for (final MapEntry(key: a, value: ts) in by.entries) (a, Summary(ts, s.txn).spent, ts.where(_spendRow).length),
+      for (final MapEntry(key: a, value: ts) in by.entries) (a, Summary(ts, s.transactions.txn).spent, ts.where(_spendRow).length),
     ]..sort((a, b) => b.$2 - a.$2);
     final max = list.fold(1, (m, a) => math.max(m, a.$2));
     return [
@@ -677,9 +678,9 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
   );
 
   Widget _filterSheet(BuildContext c, String k, void Function(VoidCallback) up) {
-    final hc = c.hc, s = c.store, now = s.now();
+    final hc = c.hc, s = c.ledger, now = s.now();
     final (from, to) = _span(now);
-    final inSpan = s.between(from, to);
+    final inSpan = s.transactions.between(from, to);
     final count = inSpan.where(_keep).length;
     int n(bool Function(Txn) f) => inSpan.where(f).length;
 
@@ -735,14 +736,14 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
         'Tags',
         'pick any',
         [
-          if (s.tagsInUse.isEmpty)
+          if (s.transactions.tagsInUse.isEmpty)
             Note('No tags yet. Add them on a payment.', padding: const EdgeInsets.symmetric(vertical: 12)),
-          for (final (i, tag) in s.tagsInUse.indexed)
+          for (final (i, tag) in s.transactions.tagsInUse.indexed)
             Opt(
               '#$tag',
               on: _tags.contains(tag),
               count: '${n((t) => t.tags.contains(tag))}',
-              last: i == s.tagsInUse.length - 1,
+              last: i == s.transactions.tagsInUse.length - 1,
               onTap: () => up(() => _tags.remove(tag) || _tags.add(tag)),
             ),
         ],
@@ -777,12 +778,12 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
         'Account',
         'pick any',
         [
-          for (final (i, a) in {...s.accounts, 'Cash', 'Other account'}.indexed)
+          for (final (i, a) in {...s.accounts.labels, 'Cash', 'Other account'}.indexed)
             Opt(
               a,
               on: _accts.contains(a),
               count: '${n((t) => t.acct == a)}',
-              last: i == s.accounts.length + 1,
+              last: i == s.accounts.labels.length + 1,
               onTap: () => up(() => _accts.remove(a) || _accts.add(a)),
             ),
         ],

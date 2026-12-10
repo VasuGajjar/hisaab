@@ -6,10 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'package:tracker/capture.dart';
 import 'package:tracker/data/models/category.dart';
+import 'package:tracker/data/models/account.dart';
+import 'package:tracker/data/services/platform_service.dart';
 import 'package:tracker/utils/format.dart';
-import 'package:tracker/store.dart';
+import 'package:tracker/config/dependencies.dart';
 import 'package:tracker/ui/core/themes/theme.dart';
 import 'package:tracker/ui/core/ui/button.dart';
 import 'package:tracker/ui/core/ui/controls.dart';
@@ -29,7 +30,7 @@ String _ymd(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.
 
 /// Picks a range of days, then saves them as CSV where the user chooses.
 Future<void> exportCsv(BuildContext context) async {
-  final s = context.store, now = s.now();
+  final s = context.ledger, now = s.now();
   final range = await showDateRangePicker(
     context: context,
     firstDate: DateTime(2020),
@@ -40,19 +41,19 @@ Future<void> exportCsv(BuildContext context) async {
   );
   if (range == null || !context.mounted) return;
   final name = 'hisaab-${_ymd(range.start)}-to-${_ymd(range.end)}.csv';
-  final csv = s.csv(range.start, dayStart(range.end).add(const Duration(days: 1)));
-  final ok = await saveFile(name, utf8.encode(csv));
+  final csv = s.backup.csv(range.start, dayStart(range.end).add(const Duration(days: 1)));
+  final ok = await s.platform.saveFile(name, utf8.encode(csv));
   if (context.mounted) toast(context, ok ? 'Saved $name' : 'Not saved');
 }
 
 /// Saves everything (payments, categories, rules, settings) as one file
 /// where the user picks. Uninstalling deletes the ledger; this file doesn't.
 Future<void> backupData(BuildContext context) async {
-  final s = context.store, name = 'hisaab-backup-${_ymd(s.now())}.db';
+  final s = context.ledger, name = 'hisaab-backup-${_ymd(s.now())}.db';
   final f = File('${(await getTemporaryDirectory()).path}/$name');
   if (f.existsSync()) f.deleteSync();
-  s.backupTo(f.path);
-  final ok = await saveFile(name, f.readAsBytesSync(), type: 'application/octet-stream');
+  s.backup.backupTo(f.path);
+  final ok = await s.platform.saveFile(name, f.readAsBytesSync(), type: 'application/octet-stream');
   f.deleteSync();
   if (context.mounted) toast(context, ok ? 'Backed up to $name' : 'Not saved');
 }
@@ -60,8 +61,8 @@ Future<void> backupData(BuildContext context) async {
 /// Replaces everything with a backup file the user picks (asking first if
 /// there's a ledger to lose), reads the SMS that came in since, opens Home.
 Future<void> importBackup(BuildContext context) async {
-  final s = context.store;
-  if (s.onboarded) {
+  final s = context.ledger;
+  if (s.settings.onboarded) {
     final sure = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
@@ -79,7 +80,7 @@ Future<void> importBackup(BuildContext context) async {
   }
   final Uint8List? bytes;
   try {
-    bytes = await openFile();
+    bytes = await s.platform.openFile();
   } on PlatformException {
     if (context.mounted) toast(context, "Couldn't read that file");
     return;
@@ -87,14 +88,14 @@ Future<void> importBackup(BuildContext context) async {
   if (bytes == null) return;
   final f = File('${(await getTemporaryDirectory()).path}/import.db')..writeAsBytesSync(bytes);
   try {
-    await s.restoreFrom(f.path);
+    await s.backup.restoreFrom(f.path);
   } on FormatException catch (e) {
     if (context.mounted) toast(context, e.message);
     return;
   } finally {
     f.deleteSync();
   }
-  await catchUp(s); // payments since the backup; notices SMS access not yet given on this install
+  await s.capture.catchUp(); // payments since the backup; notices SMS access not yet given on this install
   if (!context.mounted) return;
   toast(context, 'Backup imported');
   Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const HomeScreen()), (_) => false);
@@ -102,7 +103,7 @@ Future<void> importBackup(BuildContext context) async {
 
 /// Every currency in a sheet; the one picked is what amounts are shown in.
 Future<void> _pickCurrency(BuildContext context) {
-  final s = context.store;
+  final s = context.ledger;
   return showHSheet<void>(
     context,
     (c) => SafeArea(
@@ -128,7 +129,7 @@ Future<void> _pickCurrency(BuildContext context) {
                       radio: true,
                       last: i == currencies.length - 1,
                       onTap: () {
-                        s.setCurrency(cur);
+                        s.settings.setCurrency(cur);
                         Navigator.pop(c);
                       },
                     ),
@@ -183,8 +184,8 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = context.store, at = s.reminderAt;
-    final banks = s.allAccounts.map((a) => a.bank).toSet();
+    final s = context.ledger, at = s.settings.reminderAt;
+    final banks = s.accounts.all.map((a) => a.bank).toSet();
     void go(Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
     Li link(String title, String? value, VoidCallback onTap) => Li(
       title: title,
@@ -202,8 +203,8 @@ class SettingsScreen extends StatelessWidget {
           const SecLabel('Organise', top: 8),
           _group([
             link('Categories', '${cats.length}', () => go(const CategoriesScreen())),
-            link('Tags', '${s.tagsInUse.length}', () => go(const TagsScreen())),
-            link('Remembered payees', '${s.ruleCount}', () => go(const RulesScreen())),
+            link('Tags', '${s.transactions.tagsInUse.length}', () => go(const TagsScreen())),
+            link('Remembered payees', '${s.categories.ruleCount}', () => go(const RulesScreen())),
             link('Accounts', [...banks, 'Cash'].join(' · '), () => go(const OwnAccountsScreen())),
             link('Currency', currency.tag, () => _pickCurrency(context)),
           ]),
@@ -212,13 +213,13 @@ class SettingsScreen extends StatelessWidget {
             SwitchRow(
               title: 'Daily reminder',
               sub: '${time12(DateTime(2026, 1, 1, at.hour, at.minute))} · tap to change',
-              value: s.reminderOn,
+              value: s.settings.reminderOn,
               onChanged: (v) async {
-                if (v && !await requestNotificationPermission()) {
+                if (v && !await s.settings.requestNotifications()) {
                   if (context.mounted) toast(context, 'Allow notifications for Hisaab in Android settings first.');
                   return;
                 }
-                s.reminderOn = v;
+                s.settings.reminderOn = v;
               },
               onTap: () async {
                 final t = await showTimePicker(
@@ -226,22 +227,22 @@ class SettingsScreen extends StatelessWidget {
                   initialTime: at,
                   initialEntryMode: TimePickerEntryMode.input,
                 );
-                if (t != null) s.reminderAt = t;
+                if (t != null) s.settings.reminderAt = t;
               },
             ),
             SwitchRow(
               title: 'Auto-file known payees',
               sub: '0 taps, with Undo',
-              value: s.autoFile,
-              onChanged: (v) => s.autoFile = v,
+              value: s.settings.autoFile,
+              onChanged: (v) => s.settings.autoFile = v,
             ),
             SwitchRow(
               title: 'Keep raw SMS',
               sub: '30 days, then deleted',
-              value: s.keepRaw,
-              onChanged: (v) => s.keepRaw = v,
+              value: s.settings.keepRaw,
+              onChanged: (v) => s.settings.keepRaw = v,
             ),
-            link('Banks & SMS formats', '${s.banksOn} banks', () => go(const BanksScreen())),
+            link('Banks & SMS formats', '${s.accounts.banksOn} banks', () => go(const BanksScreen())),
           ]),
           const SecLabel('Data'),
           _group([
@@ -291,11 +292,11 @@ class _Page extends StatelessWidget {
 const _repo = 'github.com/VasuGajjar/hisaab';
 const _me = 'github.com/VasuGajjar';
 const _coffee = 'buymeacoffee.com/vasugajjar';
-final _version = appVersion(); // asked once
+final _version = PlatformService().appVersion(); // asked once
 
 /// Opens [url]; when nothing can (or off Android), copies [copy] instead.
 Future<void> _open(BuildContext context, String url, String copy) async {
-  if (await openUrl(url) || !context.mounted) return;
+  if (await context.ledger.settings.openUrl(url) || !context.mounted) return;
   await Clipboard.setData(ClipboardData(text: copy));
   if (context.mounted) toast(context, 'Copied $copy');
 }
@@ -305,7 +306,7 @@ class AboutScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hc = context.hc, s = context.store, n = s.counts;
+    final hc = context.hc, s = context.ledger, n = s.transactions.counts;
     // A link row; mono [sub] is the address itself, so that's what gets copied.
     Li out(String title, String sub, String url, {bool mono = true, Widget? leading}) => Li(
       title: title,
@@ -378,7 +379,7 @@ class AboutScreen extends StatelessWidget {
               'Each SMS with an amount is checked for a bank name; anything else is dropped and never stored. OTPs are skipped.',
         ),
         Li(
-          title: s.keepRaw ? 'Raw SMS kept for 30 days' : 'Raw SMS not kept',
+          title: s.settings.keepRaw ? 'Raw SMS kept for 30 days' : 'Raw SMS not kept',
           sub: 'Unreadable ones stay until you fill them in.',
         ),
       ]),
@@ -440,7 +441,7 @@ class AboutScreen extends StatelessWidget {
   }
 
   Future<void> _wipe(BuildContext context) async {
-    final s = context.store;
+    final s = context.ledger;
     final sure = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
@@ -459,7 +460,7 @@ class AboutScreen extends StatelessWidget {
       ),
     );
     if (sure != true || !context.mounted) return;
-    s.wipe();
+    s.backup.wipe();
     Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const OnboardingScreen()), (_) => false);
   }
 }
@@ -472,7 +473,7 @@ class BanksScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = context.store, formats = s.learnedFormats;
+    final s = context.ledger, formats = s.accounts.learnedFormats;
     return _Page(
       'Banks & SMS formats',
       action: ('Add', () => addBank(context)),
@@ -483,7 +484,7 @@ class BanksScreen extends StatelessWidget {
         ),
         const SecLabel('Banks', top: 8),
         _group([
-          for (final b in s.bankList)
+          for (final b in s.accounts.bankList)
             Li(
               title: b.bank.name,
               sub: b.bank.dupOnly
@@ -495,7 +496,7 @@ class BanksScreen extends StatelessWidget {
                   : 'No SMS seen yet',
               subMono: b.accounts.isNotEmpty,
               padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
-              onTap: () => s.setBankOn(b.bank.name, !b.on),
+              onTap: () => s.accounts.setBankOn(b.bank.name, !b.on),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -503,10 +504,10 @@ class BanksScreen extends StatelessWidget {
                     _rowAction(
                       context,
                       'Remove',
-                      () => s.removeBank(b.bank.name),
+                      () => s.accounts.removeBank(b.bank.name),
                       semanticLabel: 'Remove ${b.bank.name}',
                     ),
-                  HSwitch(value: b.on, onChanged: (v) => s.setBankOn(b.bank.name, v)),
+                  HSwitch(value: b.on, onChanged: (v) => s.accounts.setBankOn(b.bank.name, v)),
                 ],
               ),
             ),
@@ -527,7 +528,7 @@ class BanksScreen extends StatelessWidget {
                 trailing: _rowAction(
                   context,
                   'Forget',
-                  () => s.forgetFormat(f.shape),
+                  () => s.accounts.forgetFormat(f.shape),
                   semanticLabel: 'Forget format for ${f.name}',
                 ),
               ),
@@ -539,7 +540,7 @@ class BanksScreen extends StatelessWidget {
 
 /// Asks for a bank's name and what its SMS say, then reads them.
 Future<void> addBank(BuildContext context) async {
-  final s = context.store;
+  final s = context.ledger;
   final v = await askText(context, 'Add a bank', [
     ('Bank', 'e.g. Saraswat'),
     ('Known by', 'words or sender ID, e.g. Saraswat, SARBNK'),
@@ -549,7 +550,7 @@ Future<void> addBank(BuildContext context) async {
     if (context.mounted) toast(context, 'Needs a bank name.');
     return;
   }
-  s.addBank(v[0], v[1].isEmpty ? v[0] : v[1]);
+  s.accounts.addBank(v[0], v[1].isEmpty ? v[0] : v[1]);
   if (context.mounted) toast(context, 'SMS naming ${v[0]} will be read');
 }
 
@@ -561,7 +562,7 @@ class CategoriesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hc = context.hc, s = context.store, list = cats;
+    final hc = context.hc, s = context.ledger, list = cats;
     BorderRadius corners(int i) => BorderRadius.vertical(
       top: Radius.circular(i == 0 ? 18 : 0),
       bottom: Radius.circular(i == list.length - 1 ? 18 : 0),
@@ -582,7 +583,7 @@ class CategoriesScreen extends StatelessWidget {
         buildDefaultDragHandles: false,
         padding: EdgeInsets.fromLTRB(24, 0, 24, 32 + MediaQuery.paddingOf(context).bottom),
         itemCount: list.length,
-        onReorderItem: (from, to) => s.moveCat(list[from], to),
+        onReorderItem: (from, to) => s.categories.moveCat(list[from], to),
         proxyDecorator: (child, _, _) => Material(
           color: hc.card,
           elevation: 6,
@@ -591,7 +592,7 @@ class CategoriesScreen extends StatelessWidget {
           child: child,
         ),
         itemBuilder: (_, i) {
-          final c = list[i], use = s.catUsage(c);
+          final c = list[i], use = s.categories.catUsage(c);
           return Material(
             key: ValueKey(c.key),
             color: hc.card,
@@ -636,7 +637,7 @@ class CategoriesScreen extends StatelessWidget {
 
 /// Adds a category ([c] null) or edits one: name and colour.
 Future<void> editCategory(BuildContext context, Cat? c) {
-  final style = c == null ? 'other' : context.store.catStyle(c);
+  final style = c == null ? 'other' : context.ledger.categories.catStyle(c);
   return showHSheet<void>(context, (_) => _CatEditor(c, style));
 }
 
@@ -663,7 +664,7 @@ class _CatEditorState extends State<_CatEditor> {
 
   /// Asks where its payments go, then deletes the category.
   Future<void> _delete() async {
-    final s = context.store, c = widget.cat!, use = s.catUsage(c);
+    final s = context.ledger, c = widget.cat!, use = s.categories.catUsage(c);
     final used = use.payments + use.rules > 0;
     var to = catOf('other')!;
     final ok = await showDialog<bool>(
@@ -705,14 +706,14 @@ class _CatEditorState extends State<_CatEditor> {
       ),
     );
     if (ok != true || !mounted) return;
-    s.deleteCat(c, to);
+    s.categories.deleteCat(c, to);
     toast(context, used ? '${c.full} deleted · moved to ${to.full}' : '${c.full} deleted');
     Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    final hc = context.hc, s = context.store;
+    final hc = context.hc, s = context.ledger;
     Widget pick(bool on, String label, Widget child, VoidCallback onTap) => Semantics(
       button: true,
       selected: on,
@@ -785,7 +786,7 @@ class _CatEditorState extends State<_CatEditor> {
                       onPressed: _name.text.trim().isEmpty
                           ? null
                           : () {
-                              s.saveCat(key: widget.cat?.key, name: _name.text, style: _style);
+                              s.categories.saveCat(key: widget.cat?.key, name: _name.text, style: _style);
                               Navigator.pop(context);
                             },
                       child: const Text('Save'),
@@ -809,7 +810,7 @@ class TagsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = context.store, tags = s.tagCounts;
+    final s = context.ledger, tags = s.transactions.tagCounts;
     return _Page('Tags', [
       const Note('Tap a tag to rename it. New tags are added on a payment, under Tags.'),
       if (tags.isEmpty)
@@ -826,10 +827,10 @@ class TagsScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
               onTap: () async {
                 final v = await askText(context, 'Rename #$tag', [('Tag', tag)], action: 'Save', initial: [tag]);
-                if (v != null) s.renameTag(tag, v.first);
+                if (v != null) s.transactions.renameTag(tag, v.first);
               },
               trailing: _rowAction(context, 'Delete', () {
-                s.deleteTag(tag);
+                s.transactions.deleteTag(tag);
                 toast(context, '#$tag taken off ${_plural(n, 'payment')}');
               }, semanticLabel: 'Delete tag $tag'),
             ),
@@ -846,10 +847,10 @@ class RulesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = context.store, rules = s.rulesList;
+    final s = context.ledger, rules = s.categories.rulesList;
     return _Page('Remembered payees', [
       Note(
-        s.autoFile
+        s.settings.autoFile
             ? 'Payments to these payees are filed with no tap (Auto-file is on).'
             : 'Payments to these payees offer their category as the 1-tap choice.',
       ),
@@ -868,9 +869,9 @@ class RulesScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
               onTap: () async {
                 final c = await pickCategory(context, selected: r.cat);
-                if (c != null) s.setRule(r.id, c);
+                if (c != null) s.categories.setRule(r.id, c);
               },
-              trailing: _rowAction(context, 'Forget', () => s.setRule(r.id, null), semanticLabel: 'Forget rule'),
+              trailing: _rowAction(context, 'Forget', () => s.categories.setRule(r.id, null), semanticLabel: 'Forget rule'),
             ),
         ]),
     ]);
@@ -885,7 +886,7 @@ class OwnAccountsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hc = context.hc, s = context.store, accounts = s.allAccounts, mine = s.payees(own: true);
+    final hc = context.hc, s = context.ledger, accounts = s.accounts.all, mine = s.accounts.payees(own: true);
     final add = TextStyle(fontWeight: FontWeight.w600, color: hc.accent);
     return _Page('Accounts', [
       const Note('Money moving between your own accounts is a transfer: never spend, never income.'),
@@ -920,7 +921,7 @@ class OwnAccountsScreen extends StatelessWidget {
             sub: p.key.startsWith('name:') ? 'By name in the SMS' : p.key,
             subMono: !p.key.startsWith('name:'),
             padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
-            trailing: _rowAction(context, 'Not me', () => s.setOwnPayee(p.id, false)),
+            trailing: _rowAction(context, 'Not me', () => s.accounts.setOwnPayee(p.id, false)),
           ),
         Li(
           title: 'Mark a payee as you',
@@ -933,7 +934,7 @@ class OwnAccountsScreen extends StatelessWidget {
   }
 
   Future<void> _addAccount(BuildContext context) async {
-    final s = context.store;
+    final s = context.ledger;
     // Digits last: askText gives the last field the number keyboard.
     final v = await askText(context, 'Add an account', [
       ('Bank or wallet', 'e.g. SBI'),
@@ -945,12 +946,12 @@ class OwnAccountsScreen extends StatelessWidget {
       if (context.mounted) toast(context, 'Needs a bank and the last 3 or 4 digits.');
       return;
     }
-    s.addAccount(v[0], v[2], v[1]);
+    s.accounts.addAccount(v[0], v[2], v[1]);
   }
 
   /// A name to tell two accounts at one bank apart; blank clears it.
   Future<void> _rename(BuildContext context, Account a) async {
-    final s = context.store;
+    final s = context.ledger;
     final v = await askText(
       context,
       '${a.bank} ••${a.last4}',
@@ -958,11 +959,11 @@ class OwnAccountsScreen extends StatelessWidget {
       action: 'Save',
       initial: [a.alias],
     );
-    if (v != null) s.setAlias(a.id, v.first);
+    if (v != null) s.accounts.setAlias(a.id, v.first);
   }
 
   Future<void> _pickPayee(BuildContext context) async {
-    final s = context.store, list = s.payees(own: false);
+    final s = context.ledger, list = s.accounts.payees(own: false);
     final id = await showHSheet<int>(
       context,
       (c) => DraggableScrollableSheet(
@@ -990,7 +991,7 @@ class OwnAccountsScreen extends StatelessWidget {
       ),
     );
     if (id == null) return;
-    s.setOwnPayee(id, true);
+    s.accounts.setOwnPayee(id, true);
     if (context.mounted) toast(context, 'Payments with them now count as transfers');
   }
 }
