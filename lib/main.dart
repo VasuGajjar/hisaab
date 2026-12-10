@@ -3,12 +3,12 @@ import 'dart:ui' show DartPluginRegistrant;
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'capture.dart';
-import 'screens/entry.dart';
-import 'screens/home.dart';
-import 'screens/onboarding.dart';
-import 'store.dart';
-import 'theme.dart';
+import 'package:tracker/capture.dart';
+import 'package:tracker/screens/entry.dart';
+import 'package:tracker/screens/home.dart';
+import 'package:tracker/screens/onboarding.dart';
+import 'package:tracker/store.dart';
+import 'package:tracker/ui/core/themes/theme.dart';
 
 Future<Store> openStore() async => Store.open('${(await getApplicationSupportDirectory()).path}/hisaab.db');
 

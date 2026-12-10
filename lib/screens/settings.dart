@@ -6,15 +6,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../capture.dart';
-import '../data.dart';
-import '../format.dart';
-import '../store.dart';
-import '../theme.dart';
-import '../widgets.dart';
-import 'entry.dart';
-import 'home.dart';
-import 'onboarding.dart';
+import 'package:tracker/capture.dart';
+import 'package:tracker/data/models/category.dart';
+import 'package:tracker/utils/format.dart';
+import 'package:tracker/store.dart';
+import 'package:tracker/ui/core/themes/theme.dart';
+import 'package:tracker/ui/core/ui/button.dart';
+import 'package:tracker/ui/core/ui/controls.dart';
+import 'package:tracker/ui/core/ui/dialog.dart';
+import 'package:tracker/ui/core/ui/list.dart';
+import 'package:tracker/ui/core/ui/money.dart';
+import 'package:tracker/ui/core/ui/page.dart';
+import 'package:tracker/ui/core/ui/sheet.dart';
+import 'package:tracker/ui/core/ui/snack.dart';
+import 'package:tracker/screens/entry.dart';
+import 'package:tracker/screens/home.dart';
+import 'package:tracker/screens/onboarding.dart';
 
 String _plural(int n, String one) => '$n $one${n == 1 ? '' : 's'}';
 

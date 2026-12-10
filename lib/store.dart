@@ -8,9 +8,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart' hide Row;
 import 'package:sqlite3/sqlite3.dart';
 
-import 'data.dart';
-import 'format.dart';
-import 'sms.dart';
+import 'package:tracker/data/models/category.dart';
+import 'package:tracker/data/models/txn.dart';
+import 'package:tracker/utils/format.dart';
+import 'package:tracker/data/services/sms_parser.dart';
 
 const _schema = '''
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;

@@ -2,15 +2,20 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../data.dart';
-import '../format.dart';
-import '../capture.dart';
-import 'home.dart';
-import '../sms.dart';
-import '../store.dart';
-import '../theme.dart';
-import '../widgets.dart';
-import 'settings.dart';
+import 'package:tracker/data/models/category.dart';
+import 'package:tracker/utils/format.dart';
+import 'package:tracker/capture.dart';
+import 'package:tracker/screens/home.dart';
+import 'package:tracker/data/services/sms_parser.dart';
+import 'package:tracker/store.dart';
+import 'package:tracker/ui/core/themes/theme.dart';
+import 'package:tracker/ui/core/ui/chips.dart';
+import 'package:tracker/ui/core/ui/controls.dart';
+import 'package:tracker/ui/core/ui/list.dart';
+import 'package:tracker/ui/core/ui/money.dart';
+import 'package:tracker/ui/core/ui/page.dart';
+import 'package:tracker/ui/core/ui/receipt.dart';
+import 'package:tracker/screens/settings.dart';
 
 /// Five steps: value → SMS rationale → notifications → reminder time → banks.
 /// ponytail: the notifications step only advances; POST_NOTIFICATIONS comes

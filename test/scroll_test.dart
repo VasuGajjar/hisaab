@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker/theme.dart';
+import 'package:tracker/ui/core/themes/theme.dart';
 
 void main() {
   Future<void> pumpList(WidgetTester tester, int n) => tester.pumpWidget(

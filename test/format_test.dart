@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker/format.dart';
+import 'package:tracker/utils/format.dart';
 
 void main() {
   test('en_IN grouping', () {

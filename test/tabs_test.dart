@@ -1,8 +1,8 @@
 // Tab switches: Seg's thumb slides; TabSwitch brings the new tab in from its own side.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker/theme.dart';
-import 'package:tracker/widgets.dart';
+import 'package:tracker/ui/core/themes/theme.dart';
+import 'package:tracker/ui/core/ui/controls.dart';
 
 void main() {
   Widget app(Widget child) => MaterialApp(theme: hisaabTheme(Brightness.light), home: Scaffold(body: child));

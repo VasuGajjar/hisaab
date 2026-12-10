@@ -7,10 +7,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import 'data.dart';
-import 'format.dart';
-import 'sms.dart';
-import 'store.dart';
+import 'package:tracker/data/models/category.dart';
+import 'package:tracker/data/models/txn.dart';
+import 'package:tracker/utils/format.dart';
+import 'package:tracker/data/services/sms_parser.dart';
+import 'package:tracker/store.dart';
 
 const _ch = MethodChannel('hisaab/capture');
 final _android = !kIsWeb && Platform.isAndroid;

@@ -3,15 +3,21 @@
 // Analyse.
 import 'package:flutter/material.dart';
 
-import '../capture.dart';
-import '../data.dart';
-import '../format.dart';
-import '../store.dart';
-import '../theme.dart';
-import '../widgets.dart';
-import 'analyse.dart';
-import 'entry.dart';
-import 'settings.dart';
+import 'package:tracker/capture.dart';
+import 'package:tracker/data/models/txn.dart';
+import 'package:tracker/utils/format.dart';
+import 'package:tracker/store.dart';
+import 'package:tracker/ui/core/themes/theme.dart';
+import 'package:tracker/ui/core/ui/button.dart';
+import 'package:tracker/ui/core/ui/controls.dart';
+import 'package:tracker/ui/core/ui/list.dart';
+import 'package:tracker/ui/core/ui/money.dart';
+import 'package:tracker/ui/core/ui/page.dart';
+import 'package:tracker/ui/core/ui/snack.dart';
+import 'package:tracker/ui/core/ui/txn_list.dart';
+import 'package:tracker/screens/analyse.dart';
+import 'package:tracker/screens/entry.dart';
+import 'package:tracker/screens/settings.dart';
 
 String _amt(int p) => rupees(p, dec: p % 100 != 0);
 

@@ -11,9 +11,10 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker/data.dart';
-import 'package:tracker/format.dart';
-import 'package:tracker/sms.dart';
+import 'package:tracker/data/models/category.dart';
+import 'package:tracker/data/models/txn.dart';
+import 'package:tracker/utils/format.dart';
+import 'package:tracker/data/services/sms_parser.dart';
 import 'package:tracker/store.dart';
 
 const out = 'build/hisaab-demo.db';

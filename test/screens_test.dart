@@ -6,18 +6,21 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker/data.dart';
+import 'package:tracker/data/models/category.dart';
+import 'package:tracker/data/models/txn.dart';
 import 'package:tracker/capture.dart';
-import 'package:tracker/format.dart';
+import 'package:tracker/utils/format.dart';
 import 'package:tracker/screens/analyse.dart';
 import 'package:tracker/screens/entry.dart';
 import 'package:tracker/screens/home.dart';
 import 'package:tracker/screens/onboarding.dart';
 import 'package:tracker/screens/settings.dart';
-import 'package:tracker/sms.dart';
+import 'package:tracker/data/services/sms_parser.dart';
 import 'package:tracker/store.dart';
-import 'package:tracker/theme.dart';
-import 'package:tracker/widgets.dart';
+import 'package:tracker/ui/core/themes/theme.dart';
+import 'package:tracker/ui/core/ui/controls.dart';
+import 'package:tracker/ui/core/ui/text_input.dart';
+import 'package:tracker/ui/core/ui/txn_list.dart';
 
 Future<void> _font(String family, List<String> files) async {
   final loader = FontLoader(family);

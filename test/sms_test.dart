@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker/sms.dart';
+import 'package:tracker/data/services/sms_parser.dart';
 
 void main() {
   test('bank from the sender ID, else the text', () {

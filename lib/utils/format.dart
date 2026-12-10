@@ -133,3 +133,12 @@ int amountPaise(String s) {
   final d = p.length > 1 ? p[1].padRight(2, '0') : '00';
   return r * 100 + int.parse(d);
 }
+
+/// "1.2k", "450", "".
+String kShort(int paise) {
+  final r = paise / 100;
+  if (r <= 0) return '';
+  if (r >= 100000) return '${(r / 100000).toStringAsFixed(1)}L';
+  if (r >= 1000) return '${(r / 1000).toStringAsFixed(1)}k';
+  return r.round().toString();
+}
