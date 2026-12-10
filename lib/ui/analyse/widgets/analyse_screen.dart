@@ -1,7 +1,7 @@
 // Analyse: search, filters and every chart.
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:tracker/screens/entry.dart';
+import 'package:tracker/routing/routes.dart';
 import 'package:tracker/ui/analyse/view_models/analyse_cubit.dart';
 import 'package:tracker/ui/analyse/view_models/analyse_filters.dart';
 import 'package:tracker/ui/analyse/widgets/analyse_views.dart';

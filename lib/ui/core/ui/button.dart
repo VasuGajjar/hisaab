@@ -145,3 +145,25 @@ class RowAction extends StatelessWidget {
     ),
   );
 }
+
+/// A quiet text action, left-aligned: Not an expense, Delete this payment.
+class TextLink extends StatelessWidget {
+  const TextLink(this.label, this.onTap, {super.key, this.color});
+  final String label;
+  final VoidCallback onTap;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor: color ?? context.hc.muted,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w500),
+      ),
+      child: Text(label),
+    ),
+  );
+}

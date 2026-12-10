@@ -284,18 +284,6 @@ class EmptyState extends StatelessWidget {
   );
 }
 
-/// A round ink mark: done.
-class Seal extends StatelessWidget {
-  const Seal({super.key});
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 48,
-    height: 48,
-    decoration: BoxDecoration(color: context.hc.ink, shape: BoxShape.circle),
-    child: Icon(Icons.check_rounded, color: context.hc.bg),
-  );
-}
 
 
 /// Rows on one card, a hairline between each.

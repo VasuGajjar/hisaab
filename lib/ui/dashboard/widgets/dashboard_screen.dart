@@ -6,7 +6,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tracker/data/models/summary.dart';
 import 'package:tracker/routing/routes.dart';
 import 'package:tracker/ui/analyse/view_models/analyse_filters.dart';
-import 'package:tracker/screens/entry.dart';
 import 'package:tracker/ui/core/themes/theme.dart';
 import 'package:tracker/ui/core/ui/button.dart';
 import 'package:tracker/ui/core/ui/controls.dart';

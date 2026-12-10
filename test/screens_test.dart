@@ -12,7 +12,7 @@ import 'package:tracker/data/models/txn.dart';
 import 'package:tracker/data/services/platform_service.dart';
 import 'package:tracker/utils/format.dart';
 import 'package:tracker/ui/analyse/view_models/analyse_filters.dart';
-import 'package:tracker/screens/entry.dart';
+import 'package:tracker/ui/entry/view_models/entry_cubit.dart';
 import 'package:tracker/routing/routes.dart';
 import 'package:tracker/data/services/sms_parser.dart';
 import 'package:tracker/config/dependencies.dart';
@@ -45,7 +45,7 @@ Txn named(Ledger s, String name, [TxnStatus? status]) => s.transactions
     .firstWhere((t) => t.name == name && (status == null || t.status == status));
 
 /// The Entry screen for one payment.
-Widget entry(EntryMode mode, [Txn? t]) => EntrySheet(mode, t: t);
+Widget entry(EntryMode mode, [Txn? t]) => Routes.entry(mode, t);
 
 /// A button that runs [open], for flows that pop with a message.
 Widget opener(void Function(BuildContext) open) => Scaffold(
@@ -73,7 +73,7 @@ void main() {
     'analyse: no category yet': () => (imported(), Routes.analyse(cats: {uncKey})),
     'analyse: empty ledger': () => (store(), Routes.analyse(view: AnalyseView.daily)),
     'settings': () => (imported(), Routes.settings()),
-    'entry: queue': () => (imported(), entry(EntryMode.queue)),
+    'entry: queue': () => (imported(), Routes.review()),
     'entry: manual': () => (imported(), entry(EntryMode.manual)),
     'entry: gaps': () {
       final s = imported();
