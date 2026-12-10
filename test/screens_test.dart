@@ -217,8 +217,8 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        LedgerScope(
-          ledger: s,
+        provideLedger(
+          s,
           child: MaterialApp(theme: hisaabTheme(b), home: w),
         ),
       );

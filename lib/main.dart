@@ -62,8 +62,8 @@ class HisaabApp extends StatelessWidget {
   final Widget home;
 
   @override
-  Widget build(BuildContext context) => LedgerScope(
-        ledger: ledger,
+  Widget build(BuildContext context) => provideLedger(
+        ledger,
         child: MaterialApp(
           navigatorKey: _nav,
           title: 'Hisaab',

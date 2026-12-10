@@ -24,8 +24,8 @@ void main() {
     final s = Ledger.memory(clock: () => now)
       ..capture.finishOnboarding(sms: true, since: DateTime(2026, 11), found: scanInbox(inbox), inbox: inbox);
     await tester.pumpWidget(
-      LedgerScope(
-        ledger: s,
+      provideLedger(
+        s,
         child: MaterialApp(
           theme: hisaabTheme(Brightness.light),
           darkTheme: hisaabTheme(Brightness.dark),

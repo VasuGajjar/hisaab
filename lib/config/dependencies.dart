@@ -2,6 +2,7 @@
 // and the Android side. Opened once at launch; the background entry points
 // (SMS received, check-in alarm, notification button) open their own.
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:tracker/data/repositories/account_repository.dart';
@@ -76,3 +77,18 @@ class LedgerScope extends InheritedNotifier<ChangeNotifier> {
 extension LedgerContext on BuildContext {
   Ledger get ledger => dependOnInheritedWidgetOfExactType<LedgerScope>()!.ledger;
 }
+
+/// Puts the ledger above [child]: every repository, for the routes to hand to
+/// their cubits (`context.read<TransactionRepository>()`), and, until the
+/// last screen has a cubit, the ledger itself.
+Widget provideLedger(Ledger ledger, {required Widget child}) => MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider.value(value: ledger.settings),
+        RepositoryProvider.value(value: ledger.categories),
+        RepositoryProvider.value(value: ledger.accounts),
+        RepositoryProvider.value(value: ledger.transactions),
+        RepositoryProvider.value(value: ledger.capture),
+        RepositoryProvider.value(value: ledger.backup),
+      ],
+      child: LedgerScope(ledger: ledger, child: child),
+    );
