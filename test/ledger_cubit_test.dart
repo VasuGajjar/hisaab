@@ -5,7 +5,7 @@ import 'package:tracker/data/models/category.dart';
 import 'package:tracker/utils/ledger_cubit.dart';
 
 class _Count extends LedgerCubit<int> {
-  _Count(this._ledger) : super(-1, _ledger.database.changes);
+  _Count(this._ledger) : super(_ledger.transactions.between(DateTime(2000), DateTime(2100)).length, _ledger.database.changes);
   final Ledger _ledger;
 
   @override

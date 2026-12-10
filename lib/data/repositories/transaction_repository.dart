@@ -149,7 +149,7 @@ LEFT JOIN sms s ON s.id = t.sms_id''';
         ).firstOrNull;
 
   /// What's stored, for the privacy page.
-  ({int txns, int sms, int payees}) get counts => (
+  StoredCounts get counts => (
         txns: count('SELECT COUNT(*) FROM txns'),
         sms: count('SELECT COUNT(*) FROM sms'),
         payees: count('SELECT COUNT(*) FROM merchants'),

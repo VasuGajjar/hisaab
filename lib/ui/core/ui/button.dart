@@ -117,3 +117,31 @@ class _RenderBleed extends RenderShiftedBox {
     (kid.parentData! as BoxParentData).offset = Offset(-by, 0);
   }
 }
+
+/// A text action inside a row: Delete, Forget, Remove.
+class RowAction extends StatelessWidget {
+  const RowAction(this.label, this.onTap, {super.key, this.semanticLabel, this.danger = true});
+  final String label;
+  final VoidCallback onTap;
+  final String? semanticLabel;
+  final bool danger;
+
+  @override
+  // Its own node: inside a tappable row it would merge into the row's label.
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: semanticLabel,
+    excludeSemantics: semanticLabel != null,
+    button: true,
+    onTap: semanticLabel == null ? null : onTap,
+    child: TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor: danger ? context.hc.up : context.hc.accent,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+      child: Text(label),
+    ),
+  );
+}

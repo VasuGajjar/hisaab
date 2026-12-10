@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:tracker/data/models/category.dart';
 import 'package:tracker/utils/format.dart';
@@ -14,7 +15,9 @@ import 'package:tracker/ui/core/ui/list.dart';
 import 'package:tracker/ui/core/ui/money.dart';
 import 'package:tracker/ui/core/ui/page.dart';
 import 'package:tracker/ui/core/ui/receipt.dart';
-import 'package:tracker/screens/settings.dart';
+import 'package:tracker/data/repositories/account_repository.dart';
+import 'package:tracker/data/repositories/backup_repository.dart';
+import 'package:tracker/ui/settings/widgets/data_actions.dart';
 
 /// Five steps: value → SMS rationale → notifications → reminder time → banks.
 /// ponytail: the notifications step only advances; POST_NOTIFICATIONS comes
@@ -209,7 +212,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
       [
         FilledButton(onPressed: _next, child: const Text('Get started')),
-        TextButton(onPressed: () => importBackup(context), child: const Text('Import a backup')),
+        TextButton(onPressed: () => importBackup(context, confirmFirst: false, run: context.read<BackupRepository>().importBackup), child: const Text('Import a backup')),
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text('Android only · works offline', textAlign: TextAlign.center, style: T.s.copyWith(color: hc.muted)),
@@ -511,7 +514,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 icon: Icons.add_rounded,
                 title: 'Add a bank',
                 titleStyle: TextStyle(fontWeight: FontWeight.w600, color: context.cs.primary),
-                onTap: () => addBank(context),
+                onTap: () => askAddBank(context, context.read<AccountRepository>().addBank),
               ),
             ]),
           ),

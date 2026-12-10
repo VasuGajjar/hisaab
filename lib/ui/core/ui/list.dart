@@ -324,3 +324,18 @@ class Steps extends StatelessWidget {
     ),
   );
 }
+
+/// Rows on one card, a hairline between each.
+class CardGroup extends StatelessWidget {
+  const CardGroup(this.rows, {super.key});
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) => HCard(
+    child: Column(
+      children: [
+        for (final (i, r) in rows.indexed) ...[if (i > 0) const LiDivider(), r],
+      ],
+    ),
+  );
+}

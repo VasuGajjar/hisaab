@@ -110,16 +110,6 @@ DateTime nextMonth(DateTime t) => DateTime(t.year, t.month + 1);
 DateTime dayStart(DateTime t) => DateTime(t.year, t.month, t.day);
 bool sameDay(DateTime a, DateTime b) => dayStart(a) == dayStart(b);
 
-/// "Today · Sun 08 Nov", "Yesterday · Sat 07 Nov", else "Fri 06 Nov".
-String dayLabel(DateTime d, DateTime now) {
-  // Hours / 24, rounded: a DST day is 23 or 25 hours long.
-  final ago = (dayStart(now).difference(dayStart(d)).inHours / 24).round();
-  return switch (ago) {
-    0 => 'Today · ${dowDayMon(d)}',
-    1 => 'Yesterday · ${dowDayMon(d)}',
-    _ => dowDayMon(d),
-  };
-}
 
 /// Whether [s] is an amount as it's typed: at most 7 rupee digits, one '.',
 /// 2 decimals, no leading zeros. "" and "12." are fine on the way.
@@ -142,3 +132,22 @@ String kShort(int paise) {
   if (r >= 1000) return '${(r / 1000).toStringAsFixed(1)}k';
   return r.round().toString();
 }
+
+/// "1 payment", "3 payments".
+String plural(int n, String one) => '$n $one${n == 1 ? '' : 's'}';
+
+/// "2026-11-08", for file names.
+String ymd(DateTime d) => '${d.year}-${_pad(d.month)}-${_pad(d.day)}';
+
+/// Paise → "₹1,326.40", or "₹1,326" when there are no paise.
+String amt(int paise) => rupees(paise, dec: paise % 100 != 0);
+
+/// A time of day, "9:30 pm".
+String hm12(int hour, int minute) => time12(DateTime(2026, 1, 1, hour, minute));
+
+/// "Today", "Yesterday", else "Fri 06 Nov" (with the year for another one).
+String dayName(DateTime d, DateTime now) => switch ((dayStart(now).difference(dayStart(d)).inHours / 24).round()) {
+  0 => 'Today',
+  1 => 'Yesterday',
+  _ => d.year == now.year ? dowDayMon(d) : '${dowDayMon(d)} ${d.year}',
+};

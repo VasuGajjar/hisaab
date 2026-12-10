@@ -15,7 +15,7 @@ import 'package:tracker/screens/analyse.dart';
 import 'package:tracker/screens/entry.dart';
 import 'package:tracker/screens/home.dart';
 import 'package:tracker/screens/onboarding.dart';
-import 'package:tracker/screens/settings.dart';
+import 'package:tracker/routing/routes.dart';
 import 'package:tracker/data/services/sms_parser.dart';
 import 'package:tracker/config/dependencies.dart';
 import 'package:tracker/ui/core/themes/theme.dart';
@@ -74,7 +74,7 @@ void main() {
     for (final v in AnalyseView.values) 'analyse: ${v.name}': () => (imported(), AnalyseScreen(view: v)),
     'analyse: no category yet': () => (imported(), const AnalyseScreen(cats: {uncKey})),
     'analyse: empty ledger': () => (store(), const AnalyseScreen(view: AnalyseView.daily)),
-    'settings': () => (imported(), const SettingsScreen()),
+    'settings': () => (imported(), Routes.settings()),
     'entry: queue': () => (imported(), entry(EntryMode.queue)),
     'entry: manual': () => (imported(), entry(EntryMode.manual)),
     'entry: gaps': () {
@@ -109,26 +109,26 @@ void main() {
       s.transactions.split(named(s, 'BigBasket').id, [(groc, 100000), (home, 32640)]);
       return (s, entry(EntryMode.edit, named(s, 'BigBasket')));
     },
-    'settings: banks & formats': () => (imported(), const BanksScreen()),
-    'settings: about & privacy': () => (imported(), const AboutScreen()),
-    'settings: categories': () => (imported(), const CategoriesScreen()),
+    'settings: banks & formats': () => (imported(), Routes.banks()),
+    'settings: about & privacy': () => (imported(), Routes.about()),
+    'settings: categories': () => (imported(), Routes.categories()),
     'settings: tags': () {
       final s = imported();
       s.transactions.file(named(s, 'Chai Point').id, food, tags: {'office', 'chai'});
-      return (s, const TagsScreen());
+      return (s, Routes.tags());
     },
-    'settings: tags, none': () => (imported(), const TagsScreen()),
+    'settings: tags, none': () => (imported(), Routes.tags()),
     'settings: rules': () {
       final s = imported();
       s.transactions.file(named(s, 'Chai Point').id, food);
-      return (s, const RulesScreen());
+      return (s, Routes.rules());
     },
-    'settings: rules, none': () => (imported(), const RulesScreen()),
+    'settings: rules, none': () => (imported(), Routes.rules()),
     'settings: own accounts': () {
       final s = imported();
       s.accounts.setOwnPayee(s.accounts.payees(own: false).firstWhere((p) => p.name == 'Asha K').id, true);
       s.accounts.setAlias(s.accounts.all.first.id, 'Salary');
-      return (s, const OwnAccountsScreen());
+      return (s, Routes.accounts());
     },
   };
 
@@ -413,7 +413,7 @@ void main() {
     });
 
     testWidgets('settings: every row opens, toggles save (${b.name})', (tester) async {
-      final s = await pump(tester, (imported(), const SettingsScreen()));
+      final s = await pump(tester, (imported(), Routes.settings()));
       await tester.tap(find.text('Daily reminder'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel')); // the time picker
@@ -441,7 +441,7 @@ void main() {
 
     testWidgets('settings: pick a currency (${b.name})', (tester) async {
       addTearDown(() => currency = currencies.first);
-      final s = await pump(tester, (imported(), const SettingsScreen()));
+      final s = await pump(tester, (imported(), Routes.settings()));
       await tester.tap(find.text('₹ INR'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('British pound'));
@@ -460,7 +460,7 @@ void main() {
         return null;
       });
       addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
-      await pump(tester, (imported(), const AboutScreen()));
+      await pump(tester, (imported(), Routes.about()));
       await tap(tester, find.text('Support me'));
       expect(copied, 'buymeacoffee.com/vasugajjar');
       expect(find.text('Copied buymeacoffee.com/vasugajjar'), findsOneWidget);
@@ -567,7 +567,7 @@ void main() {
     });
 
     testWidgets('new category from the editor (${b.name})', (tester) async {
-      await pump(tester, (imported(), const CategoriesScreen()));
+      await pump(tester, (imported(), Routes.categories()));
       await tester.tap(find.text('Add'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Pets');
@@ -584,7 +584,7 @@ void main() {
       final s = imported();
       final chai = named(s, 'Chai Point').id;
       s.transactions.file(chai, food);
-      await pump(tester, (s, const CategoriesScreen()));
+      await pump(tester, (s, Routes.categories()));
       await tester.tap(find.text('Food & dining'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete'));
@@ -597,7 +597,7 @@ void main() {
     });
 
     testWidgets('Other has no delete button (${b.name})', (tester) async {
-      await pump(tester, (imported(), const CategoriesScreen()));
+      await pump(tester, (imported(), Routes.categories()));
       await tester.scrollUntilVisible(find.text('Other'), 100);
       await tester.ensureVisible(find.text('Other'));
       await tester.pumpAndSettle();
@@ -610,7 +610,7 @@ void main() {
     testWidgets('tags: rename and delete (${b.name})', (tester) async {
       final s = imported();
       s.transactions.file(named(s, 'Chai Point').id, food, tags: {'office'});
-      await pump(tester, (s, const TagsScreen()));
+      await pump(tester, (s, Routes.tags()));
       await tester.tap(find.text('#office'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'work');
@@ -624,7 +624,7 @@ void main() {
     });
 
     testWidgets('delete all data goes back to onboarding (${b.name})', (tester) async {
-      final s = await pump(tester, (imported(), const AboutScreen()));
+      final s = await pump(tester, (imported(), Routes.about()));
       await tap(tester, find.text('Delete all data')); // last on the page
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();

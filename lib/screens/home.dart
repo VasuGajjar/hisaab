@@ -17,7 +17,7 @@ import 'package:tracker/ui/core/ui/snack.dart';
 import 'package:tracker/ui/core/ui/txn_list.dart';
 import 'package:tracker/screens/analyse.dart';
 import 'package:tracker/screens/entry.dart';
-import 'package:tracker/screens/settings.dart';
+import 'package:tracker/routing/routes.dart';
 
 String _amt(int p) => rupees(p, dec: p % 100 != 0);
 
@@ -100,7 +100,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   tooltip: 'Search and analyse',
                   onPressed: () => _go(const AnalyseScreen()),
                 ),
-                IBtn(icon: Icons.tune_rounded, tooltip: 'Settings', onPressed: () => _go(const SettingsScreen())),
+                IBtn(icon: Icons.tune_rounded, tooltip: 'Settings', onPressed: () => go(context, Routes.settings())),
               ],
             ),
             Padding(

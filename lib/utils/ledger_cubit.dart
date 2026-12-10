@@ -4,15 +4,13 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// A cubit that reads the ledger and reloads whenever it changes: a payment
-/// is filed, a category renamed, an SMS captured. Subclasses fill [reload];
-/// it runs once on creation, so a page never shows an empty first frame.
-///
-/// [reload] runs from this constructor, so it may only use what the subclass
-/// sets in its initializer list (constructor parameters), never `late` fields.
+/// is filed, a category renamed, an SMS captured. A subclass's state is a
+/// function of the ledger and whatever the user has chosen on the page;
+/// [reload] computes it again. The first state is computed the same way, in
+/// the `super(...)` call, so a page never shows an empty first frame.
 abstract class LedgerCubit<S> extends Cubit<S> {
   LedgerCubit(super.initialState, Stream<void> changes) {
     _changes = changes.listen((_) => reload());
-    reload();
   }
 
   late final StreamSubscription<void> _changes;

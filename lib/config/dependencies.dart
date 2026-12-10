@@ -52,7 +52,14 @@ class Ledger {
     transactions: transactions,
     categories: categories,
   );
-  late final backup = BackupRepository(database, transactions: transactions, categories: categories, settings: settings);
+  late final backup = BackupRepository(
+    database,
+    transactions: transactions,
+    categories: categories,
+    settings: settings,
+    capture: capture,
+    platform: platform,
+  );
 
   /// Shortcuts for the pieces of the database tests and screens reach for.
   Database get db => database.db;

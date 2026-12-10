@@ -1,10 +1,17 @@
 // Getting the whole ledger out (CSV, a backup file) and back in, or wiping it.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart' show PlatformException, Uint8List;
+import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:tracker/data/repositories/capture_repository.dart';
 import 'package:tracker/data/repositories/category_repository.dart';
 import 'package:tracker/data/repositories/repository.dart';
 import 'package:tracker/data/repositories/settings_repository.dart';
 import 'package:tracker/data/repositories/transaction_repository.dart';
 import 'package:tracker/data/services/ledger_database.dart';
+import 'package:tracker/data/services/platform_service.dart';
 
 class BackupRepository extends Repository {
   BackupRepository(
@@ -12,11 +19,15 @@ class BackupRepository extends Repository {
     required this.transactions,
     required this.categories,
     required this.settings,
+    required this.capture,
+    required this.platform,
   });
 
   final TransactionRepository transactions;
   final CategoryRepository categories;
   final SettingsRepository settings;
+  final CaptureRepository capture;
+  final PlatformService platform;
 
   /// Every row in [from, to) as CSV, oldest first.
   String csv(DateTime from, DateTime to) {
@@ -91,5 +102,43 @@ class BackupRepository extends Repository {
     categories.load();
     settings.loadCurrency();
     notify();
+  }
+
+  /// Saves the payments in [from, to) as CSV where the user picks. false: cancelled.
+  Future<bool> saveCsv(String name, DateTime from, DateTime to) => platform.saveFile(name, utf8.encode(csv(from, to)));
+
+  /// Saves the whole ledger (payments, categories, rules, settings) as one
+  /// file where the user picks. Uninstalling deletes the ledger; this file
+  /// doesn't. false: cancelled.
+  Future<bool> saveBackup(String name) async {
+    final f = File('${(await getTemporaryDirectory()).path}/$name');
+    if (f.existsSync()) f.deleteSync();
+    backupTo(f.path);
+    final ok = await platform.saveFile(name, f.readAsBytesSync(), type: 'application/octet-stream');
+    f.deleteSync();
+    return ok;
+  }
+
+  /// Replaces everything with a backup file the user picks, then reads the
+  /// SMS that came in since. [error] says why not; neither set: the user
+  /// cancelled.
+  Future<({bool imported, String? error})> importBackup() async {
+    final Uint8List? bytes;
+    try {
+      bytes = await platform.openFile();
+    } on PlatformException {
+      return (imported: false, error: "Couldn't read that file");
+    }
+    if (bytes == null) return (imported: false, error: null);
+    final f = File('${(await getTemporaryDirectory()).path}/import.db')..writeAsBytesSync(bytes);
+    try {
+      await restoreFrom(f.path);
+    } on FormatException catch (e) {
+      return (imported: false, error: e.message);
+    } finally {
+      f.deleteSync();
+    }
+    await capture.catchUp(); // payments since the backup; notices SMS access not yet given on this install
+    return (imported: true, error: null);
   }
 }

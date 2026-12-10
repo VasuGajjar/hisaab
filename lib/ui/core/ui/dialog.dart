@@ -39,3 +39,28 @@ Future<List<String>?> askText(
   );
   return ok == true ? [for (final c in cs) c.text.trim()] : null;
 }
+
+/// A yes/no dialog: Cancel, and [action] (in red when [danger]). true: confirmed.
+Future<bool> confirm(
+  BuildContext context, {
+  required String title,
+  required String text,
+  required String action,
+  bool danger = false,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(title, style: T.h),
+        content: Text(text),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(d, true),
+            style: danger ? TextButton.styleFrom(foregroundColor: d.hc.up) : null,
+            child: Text(action),
+          ),
+        ],
+      ),
+    ) ==
+    true;

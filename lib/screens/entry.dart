@@ -17,11 +17,10 @@ import 'package:tracker/ui/core/ui/list.dart';
 import 'package:tracker/ui/core/ui/money.dart';
 import 'package:tracker/ui/core/ui/page.dart';
 import 'package:tracker/ui/core/ui/receipt.dart';
-import 'package:tracker/ui/core/ui/sheet.dart';
 import 'package:tracker/ui/core/ui/snack.dart';
 import 'package:tracker/ui/core/ui/text_input.dart';
 import 'package:tracker/routing/routes.dart';
-import 'package:tracker/screens/settings.dart';
+import 'package:tracker/ui/settings/widgets/category_sheets.dart';
 
 enum EntryMode { capture, edit, manual, gaps, dup, credit, queue }
 
@@ -43,45 +42,6 @@ Future<void> addSpend(BuildContext context) => openPage(context, const EntryShee
 
 /// "Review": everything waiting, one at a time.
 Future<void> openQueue(BuildContext context) => openPage(context, const EntrySheet(EntryMode.queue));
-
-/// All categories in a sheet; pops with the picked one. For a payee rule,
-/// which is one category.
-Future<Cat?> pickCategory(BuildContext context, {Cat? selected}) => showHSheet<Cat>(
-  context,
-  (c) => SafeArea(
-    top: false,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-      child: Builder(
-        builder: (c) {
-          c.ledger; // rebuild after "New" adds a category
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 14,
-            children: [
-              const Text('Category', style: T.h),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final cat in cats)
-                    HChip(
-                      cat.short,
-                      cat: cat,
-                      kind: cat == selected ? ChipKind.sel : ChipKind.plain,
-                      onTap: () => Navigator.pop(c, cat),
-                    ),
-                  HChip('New', kind: ChipKind.add, icon: Icons.add_rounded, onTap: () => editCategory(c, null)),
-                ],
-              ),
-            ],
-          );
-        },
-      ),
-    ),
-  ),
-);
 
 /// "Food & dining", or "Food + Groceries" for several.
 String catNames(Iterable<Cat> cs) => cs.length == 1 ? cs.single.full : cs.map((c) => c.short).join(' + ');
@@ -732,7 +692,7 @@ class _EntryState extends State<_Entry> {
         _AmountField(onChanged: (v) => setState(() => _typed = v), income: _income),
         Center(
           child: FChip(
-            '${dayLabel(_day, now).split(' · ').first} · ${time12(DateTime(2026, 1, 1, _time.hour, _time.minute))}',
+            '${dayName(_day, now)} · ${hm12(_time.hour, _time.minute)}',
             leading: Icons.calendar_today_outlined,
             onTap: _pickWhen,
           ),

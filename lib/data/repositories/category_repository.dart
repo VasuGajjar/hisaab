@@ -38,7 +38,7 @@ class CategoryRepository extends Repository {
   }
 
   /// Payments (whole or a share) and payee rules filed under [c].
-  ({int payments, int rules}) catUsage(Cat c) => (
+  CatUsage catUsage(Cat c) => (
         payments: count('SELECT COUNT(*) FROM (SELECT id FROM txns WHERE cat = ? UNION SELECT txn_id FROM splits WHERE cat = ?)',
             [c.key, c.key]),
         rules: count('SELECT COUNT(*) FROM merchants WHERE rule_cat = ?', [c.key]),
@@ -94,7 +94,7 @@ class CategoryRepository extends Repository {
       'SELECT m.rule_cat FROM txns t JOIN merchants m ON m.id = t.merchant_id WHERE t.id = ?', [id]).firstOrNull?['rule_cat'] as String?;
 
   /// Payees with a remembered category, most used first.
-  List<({int id, String name, Cat cat, int count})> get rulesList => [
+  List<Rule> get rulesList => [
         for (final r in db.select('SELECT m.id, m.name, m.rule_cat, COUNT(t.id) n FROM merchants m '
             'LEFT JOIN txns t ON t.merchant_id = m.id WHERE m.rule_cat IS NOT NULL GROUP BY m.id ORDER BY n DESC, m.name'))
           (id: r['id'] as int, name: r['name'] as String, cat: catOf(r['rule_cat'] as String)!, count: r['n'] as int),

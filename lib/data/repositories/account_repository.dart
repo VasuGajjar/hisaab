@@ -22,7 +22,7 @@ class AccountRepository extends Repository {
 
   /// Every bank SMS are matched against, whether it's read, and the
   /// accounts seen for it.
-  List<({Bank bank, bool on, bool added, List<String> accounts})> get bankList {
+  List<BankEntry> get bankList {
     final off = banksOff;
     final added = {for (final r in db.select('SELECT name FROM banks WHERE words IS NOT NULL')) r['name'] as String};
     final seen = <String, List<String>>{};
@@ -44,13 +44,15 @@ class AccountRepository extends Repository {
   }
 
   /// A bank the built-in list doesn't have, known by [words]: names in its
-  /// SMS, its sender ID, or a phone number ('Saraswat, SARBNK').
-  void addBank(String name, String words) {
+  /// SMS, its sender ID, or a phone number ('Saraswat, SARBNK'); the name itself
+  /// when no [words] are given.
+  void addBank(String name, [String words = '']) {
     name = name.trim();
-    if (name.isEmpty || words.trim().isEmpty) return;
+    if (name.isEmpty) return;
+    words = words.trim().isEmpty ? name : words.trim();
     db.execute(
       'INSERT INTO banks (name, enabled, words) VALUES (?, 1, ?) ON CONFLICT (name) DO UPDATE SET enabled = 1, words = excluded.words',
-      [name, words.trim()],
+      [name, words],
     );
     notify();
   }
@@ -107,7 +109,7 @@ class AccountRepository extends Repository {
 
   /// Formats learned by filling in an unreadable SMS: its shape, which way
   /// the money goes, who it's from or to.
-  List<({String shape, bool inflow, String name})> get learnedFormats => [
+  List<LearnedFormat> get learnedFormats => [
         for (final r in db.select('SELECT * FROM formats ORDER BY name'))
           (shape: r['shape'] as String, inflow: r['inflow'] == 1, name: r['name'] as String),
       ];
@@ -119,7 +121,7 @@ class AccountRepository extends Repository {
   }
 
   /// Payees, most paid first. [own]: only those that are you, or only those that aren't.
-  List<({int id, String name, String key, int count})> payees({required bool own}) => [
+  List<Payee> payees({required bool own}) => [
         for (final r in db.select('SELECT m.id, m.name, m.key, COUNT(t.id) n FROM merchants m '
             'LEFT JOIN txns t ON t.merchant_id = m.id WHERE m.own = ? GROUP BY m.id ORDER BY n DESC, m.name', [own ? 1 : 0]))
           (id: r['id'] as int, name: r['name'] as String, key: r['key'] as String, count: r['n'] as int),

@@ -81,3 +81,6 @@ class Txn {
             '${ref.isEmpty ? '' : ' UPI Ref [$ref].'}';
   }
 }
+
+/// What's stored, for the privacy page.
+typedef StoredCounts = ({int txns, int sms, int payees});

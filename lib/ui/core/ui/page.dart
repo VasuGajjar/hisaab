@@ -1,6 +1,8 @@
 // Page chrome: the ground, the screen frame and the 56 dp bar.
 
 import 'package:flutter/material.dart';
+import 'package:tracker/ui/core/ui/button.dart';
+import 'package:tracker/ui/core/ui/scrollable_column.dart';
 import 'package:tracker/ui/core/themes/theme.dart';
 
 /// The ground every screen sits on.
@@ -69,5 +71,24 @@ class NavBar extends StatelessWidget {
         ],
       ),
     ),
+  );
+}
+
+/// A pushed page: back button, title, an optional text action in the bar,
+/// and the children scrolling under it.
+class SubPage extends StatelessWidget {
+  const SubPage(this.title, this.children, {super.key, this.action});
+  final String title;
+  final List<Widget> children;
+  final (String, VoidCallback)? action;
+
+  @override
+  Widget build(BuildContext context) => LitePage(
+    bar: NavBar(
+      title: title,
+      leading: const BackBtn(),
+      actions: [if (action case (final l, final f)) BarAction(l, onPressed: f)],
+    ),
+    body: ScrollableColumn(children: children),
   );
 }

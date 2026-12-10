@@ -42,3 +42,9 @@ List<Cat> cats = builtInCats;
 /// A stored category key → its category; unknown keys read as Other.
 Cat? catOf(String? key) =>
     key == null ? null : cats.firstWhere((c) => c.key == key, orElse: () => cats.firstWhere((c) => c.key == 'other', orElse: () => other));
+
+/// A payee whose payments file themselves under [cat], and how many it has.
+typedef Rule = ({int id, String name, Cat cat, int count});
+
+/// What is filed under a category: payments (whole or a share) and payee rules.
+typedef CatUsage = ({int payments, int rules});
