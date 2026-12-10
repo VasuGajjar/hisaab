@@ -151,3 +151,6 @@ String dayName(DateTime d, DateTime now) => switch ((dayStart(now).difference(da
   1 => 'Yesterday',
   _ => d.year == now.year ? dowDayMon(d) : '${dowDayMon(d)} ${d.year}',
 };
+
+/// Whole units, no paise: 250 → "₹250".
+String whole(int n) => rupees(n * 100, dec: false);

@@ -11,7 +11,7 @@ import 'package:tracker/data/models/summary.dart';
 import 'package:tracker/data/models/txn.dart';
 import 'package:tracker/data/services/platform_service.dart';
 import 'package:tracker/utils/format.dart';
-import 'package:tracker/screens/analyse.dart';
+import 'package:tracker/ui/analyse/view_models/analyse_filters.dart';
 import 'package:tracker/screens/entry.dart';
 import 'package:tracker/routing/routes.dart';
 import 'package:tracker/screens/onboarding.dart';
@@ -70,9 +70,9 @@ void main() {
       s.settings.smsOff();
       return (s, Routes.dashboard());
     },
-    for (final v in AnalyseView.values) 'analyse: ${v.name}': () => (imported(), AnalyseScreen(view: v)),
-    'analyse: no category yet': () => (imported(), const AnalyseScreen(cats: {uncKey})),
-    'analyse: empty ledger': () => (store(), const AnalyseScreen(view: AnalyseView.daily)),
+    for (final v in AnalyseView.values) 'analyse: ${v.name}': () => (imported(), Routes.analyse(view: v)),
+    'analyse: no category yet': () => (imported(), Routes.analyse(cats: {uncKey})),
+    'analyse: empty ledger': () => (store(), Routes.analyse(view: AnalyseView.daily)),
     'settings': () => (imported(), Routes.settings()),
     'entry: queue': () => (imported(), entry(EntryMode.queue)),
     'entry: manual': () => (imported(), entry(EntryMode.manual)),
@@ -274,7 +274,7 @@ void main() {
     });
 
     testWidgets('analyse: filters narrow, clear, and pick a custom range (${b.name})', (tester) async {
-      await pump(tester, (imported(), const AnalyseScreen()));
+      await pump(tester, (imported(), Routes.analyse()));
       Future<void> filter(String chip, String option) async {
         await tap(tester, find.text(chip, skipOffstage: false));
         await tester.tap(find.text(option).last);
@@ -315,7 +315,7 @@ void main() {
     testWidgets('analyse: tag filter keeps only tagged payments (${b.name})', (tester) async {
       final s = imported();
       s.transactions.file(named(s, 'Chai Point').id, food, tags: {'office'});
-      await pump(tester, (s, const AnalyseScreen()));
+      await pump(tester, (s, Routes.analyse()));
       await tester.tap(find.text('Tags'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('#office'));
@@ -328,7 +328,7 @@ void main() {
     });
 
     testWidgets('analyse: every view draws with filters on (${b.name})', (tester) async {
-      await pump(tester, (imported(), const AnalyseScreen()));
+      await pump(tester, (imported(), Routes.analyse()));
       for (final v in ['Daily', 'Monthly', 'Pie', 'Categories', 'Accounts', 'List']) {
         await tap(tester, find.text(v, skipOffstage: false));
       }
