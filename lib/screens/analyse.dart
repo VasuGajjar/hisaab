@@ -20,7 +20,8 @@ import 'package:tracker/ui/core/ui/list.dart';
 import 'package:tracker/ui/core/ui/money.dart';
 import 'package:tracker/ui/core/ui/page.dart';
 import 'package:tracker/ui/core/ui/sheet.dart';
-import 'package:tracker/screens/home.dart';
+import 'package:tracker/ui/core/ui/txn_list.dart';
+import 'package:tracker/screens/entry.dart';
 
 /// Category filter keys for "no category yet" and "money in".
 const uncKey = '_unc', incKey = '_inc';
@@ -33,11 +34,9 @@ enum _Amt { any, low, mid, high, custom }
 
 enum _Note { any, has, none }
 
-String _inr(int p) => rupees(p, dec: p % 100 != 0);
 
 /// Whole units, no paise: 250 → "₹250".
 String _whole(int n) => rupees(n * 100, dec: false);
-String _plural(int n, String one) => '$n $one${n == 1 ? '' : 's'}';
 
 /// The category filter keys a payment answers to.
 Set<String> _catKeys(Txn t) => switch (t.status) {
@@ -296,18 +295,18 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(_plural(rows.length, 'payment'), style: T.s.copyWith(color: hc.muted)),
+                        child: Text(plural(rows.length, 'payment'), style: T.s.copyWith(color: hc.muted)),
                       ),
                       Text.rich(
                         TextSpan(
                           children: [
-                            TextSpan(text: '${_inr(sum.spent)} out'),
+                            TextSpan(text: '${amt(sum.spent)} out'),
                             TextSpan(
                               text: ' · ',
                               style: TextStyle(color: hc.faint),
                             ),
                             TextSpan(
-                              text: '${_inr(sum.inflow)} in',
+                              text: '${amt(sum.inflow)} in',
                               style: TextStyle(color: hc.down),
                             ),
                           ],
@@ -333,7 +332,7 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
                       ),
                     ]
                   : switch (_view) {
-                      AnalyseView.list => dayGroups(context, rows, now, detail: true),
+                      AnalyseView.list => dayGroups(rows, now, detail: true, onTap: (t) => openTxn(context, t)),
                       AnalyseView.daily => _daily(context, s, rows, from, to, now),
                       AnalyseView.monthly => _monthly(context, s, now),
                       AnalyseView.pie => _pie(context, sum),
@@ -522,12 +521,11 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
     ];
   }
 
-  List<Bar> _bars(Summary sum) => [...sum.byCat, ?sum.unc]..sort((a, b) => b.paise - a.paise);
 
   String _pct(int p, int of) => of == 0 ? '' : '${(p * 100 / of).round()}%';
 
   List<Widget> _pie(BuildContext context, Summary sum) {
-    final hc = context.hc, bars = _bars(sum);
+    final hc = context.hc, bars = sum.bars;
     final total = bars.fold(0, (x, b) => x + b.paise);
     return [
       const SizedBox(height: 18),
@@ -541,7 +539,7 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
             children: [
               Text('Spent', style: T.s.copyWith(color: hc.muted)),
               Text(
-                _inr(sum.spent),
+                amt(sum.spent),
                 style: T.num.copyWith(fontSize: 15, fontWeight: FontWeight.w600, color: hc.ink),
               ),
             ],
@@ -573,7 +571,7 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
               SizedBox(
                 width: 84,
                 child: Text(
-                  _inr(b.paise),
+                  amt(b.paise),
                   textAlign: TextAlign.end,
                   style: T.num.copyWith(fontSize: 14, fontWeight: FontWeight.w500, color: hc.ink),
                 ),
@@ -592,7 +590,7 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
   }
 
   List<Widget> _catBars(BuildContext context, Summary sum) {
-    final bars = _bars(sum);
+    final bars = sum.bars;
     final max = bars.isEmpty ? 0 : bars.first.paise;
     return [
       const SizedBox(height: 6),
@@ -616,7 +614,7 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
       by.putIfAbsent(t.acct.isEmpty ? 'Unknown account' : t.acct, () => []).add(t);
     }
     final list = [
-      for (final MapEntry(key: a, value: ts) in by.entries) (a, Summary(ts, s.transactions.txn).spent, ts.where(_spendRow).length),
+      for (final MapEntry(key: a, value: ts) in by.entries) (a, Summary(ts, s.transactions.txn).spent, ts.where((t) => t.isSpend).length),
     ]..sort((a, b) => b.$2 - a.$2);
     final max = list.fold(1, (m, a) => math.max(m, a.$2));
     return [
@@ -640,7 +638,7 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
                   Text.rich(
                     TextSpan(
                       children: [
-                        TextSpan(text: _inr(spent)),
+                        TextSpan(text: amt(spent)),
                         TextSpan(
                           text: ' · $n×',
                           style: T.s.copyWith(color: hc.faint),
@@ -658,7 +656,6 @@ class _AnalyseScreenState extends State<AnalyseScreen> {
     ];
   }
 
-  static bool _spendRow(Txn t) => (t.status == TxnStatus.needs || t.status == TxnStatus.filed) && !t.reimb;
 
   // -------------------------------------------------------------------------
   // Filter sheets

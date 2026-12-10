@@ -1,6 +1,7 @@
 // One payment row and the day heading over a group of them.
 
 import 'package:flutter/material.dart';
+import 'package:tracker/data/models/summary.dart';
 import 'package:tracker/data/models/txn.dart';
 import 'package:tracker/ui/core/themes/theme.dart';
 import 'package:tracker/ui/core/ui/button.dart';
@@ -34,8 +35,6 @@ String txnKind(Txn t) => switch (t.status) {
     t.cat == null ? 'Filed' : (t.splits.length < 2 ? t.cat!.short : '${t.cat!.short} +${t.splits.length - 1}'),
 };
 
-/// Whether a payment is waiting on you.
-bool txnWaits(Txn t) => t.status == TxnStatus.needs || t.status == TxnStatus.dup || t.status == TxnStatus.unread;
 
 /// One payment: dot, payee, what · when · where, amount. [dated]: the day,
 /// not just the time. [detail]: tags and the note too.
@@ -89,7 +88,7 @@ class TxnTile extends StatelessWidget {
                         children: [
                           TextSpan(
                             text: txnKind(t),
-                            style: txnWaits(t) ? TextStyle(color: hc.onWarn, fontWeight: FontWeight.w500) : null,
+                            style: t.waits ? TextStyle(color: hc.onWarn, fontWeight: FontWeight.w500) : null,
                           ),
                           TextSpan(text: ' · ${rest.join(' · ')}'),
                         ],
@@ -146,3 +145,88 @@ class DayHeader extends StatelessWidget {
     );
   }
 }
+
+/// Payments grouped by day, newest first, each day under its heading; [onTap] opens one.
+List<Widget> dayGroups(List<Txn> rows, DateTime now, {bool detail = false, required void Function(Txn) onTap}) {
+  final days = <DateTime, List<Txn>>{};
+  for (final t in rows) {
+    days.putIfAbsent(dayStart(t.when), () => []).add(t);
+  }
+  return [
+    for (final MapEntry(key: day, value: ts) in days.entries) ...[
+      DayHeader(dayName(day, now), dayTotal(ts)),
+      for (final t in ts) TxnTile(t, detail: detail, onTap: () => onTap(t)),
+    ],
+  ];
+}
+
+/// "₹1,326.40", or "+₹1,200" for a day with only money in.
+String dayTotal(List<Txn> ts) {
+  var out = 0, inn = 0;
+  for (final t in ts) {
+    if (t.status == TxnStatus.credit) {
+      inn += t.paise;
+    } else if (t.isSpend) {
+      out += t.paise;
+    }
+  }
+  return out == 0 && inn > 0 ? '+${amt(inn)}' : amt(out);
+}
+
+/// One category's row: dot, name, count, amount, and its share as a bar.
+class CatBar extends StatelessWidget {
+  const CatBar(this.b, {super.key, required this.of, this.share, this.onTap});
+  final Bar b;
+  final int of;
+
+  /// "29%", where a share of the total is shown too.
+  final String? share;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final hc = context.hc, color = b.cat?.of(context) ?? hc.faint;
+    return Pressable(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: hc.line)),
+        ),
+        child: Column(
+          spacing: 8,
+          children: [
+            Row(
+              spacing: 12,
+              children: [
+                Dot(color),
+                Expanded(
+                  child: Text(
+                    b.cat?.full ?? 'No category yet',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 15, color: hc.ink),
+                  ),
+                ),
+                Text(share ?? '${b.n}×', style: T.s.copyWith(color: hc.faint)),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 72),
+                  child: Text(
+                    amt(b.paise),
+                    textAlign: TextAlign.end,
+                    style: T.num.copyWith(fontSize: 15, fontWeight: FontWeight.w500, color: hc.ink),
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 20),
+              child: Track(of == 0 ? 0 : b.paise / of, color: color),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

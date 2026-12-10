@@ -9,7 +9,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:tracker/data/services/platform_service.dart';
-import 'package:tracker/screens/home.dart';
+import 'package:tracker/routing/routes.dart';
 import 'package:tracker/data/services/sms_parser.dart';
 import 'package:tracker/config/dependencies.dart';
 import 'package:tracker/ui/core/themes/theme.dart';
@@ -29,7 +29,7 @@ void main() {
         child: MaterialApp(
           theme: hisaabTheme(Brightness.light),
           darkTheme: hisaabTheme(Brightness.dark),
-          home: const HomeScreen(),
+          home: Routes.dashboard(),
         ),
       ),
     );

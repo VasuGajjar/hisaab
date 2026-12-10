@@ -5,7 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:tracker/data/models/category.dart';
 import 'package:tracker/utils/format.dart';
-import 'package:tracker/screens/home.dart';
 import 'package:tracker/data/services/sms_parser.dart';
 import 'package:tracker/config/dependencies.dart';
 import 'package:tracker/ui/core/themes/theme.dart';
@@ -16,6 +15,7 @@ import 'package:tracker/ui/core/ui/money.dart';
 import 'package:tracker/ui/core/ui/page.dart';
 import 'package:tracker/ui/core/ui/receipt.dart';
 import 'package:tracker/data/repositories/account_repository.dart';
+import 'package:tracker/routing/routes.dart';
 import 'package:tracker/data/repositories/backup_repository.dart';
 import 'package:tracker/ui/settings/widgets/data_actions.dart';
 
@@ -62,7 +62,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       off: _off,
       inbox: _inbox,
     );
-    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomeScreen()));
+    replace(context, Routes.dashboard());
   }
 
   String get _timeLabel => time12(DateTime(2026, 1, 1, _time.hour, _time.minute));

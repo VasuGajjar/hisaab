@@ -28,7 +28,7 @@ class Summary {
     }
 
     for (final t in ts) {
-      if ((t.status == TxnStatus.needs || t.status == TxnStatus.filed) && !t.reimb) {
+      if (t.isSpend) {
         if (add(t, t.paise, 1) > 0) payments++;
       } else if (t.status == TxnStatus.credit) {
         final o = t.refundOf == null ? null : byId(t.refundOf!);
@@ -61,6 +61,9 @@ class Summary {
   /// Categorised spend and payees, biggest first.
   late final List<Bar> byCat, payees;
   late final Bar? unc;
+
+  /// Every category and "not categorised", biggest first.
+  List<Bar> get bars => [...byCat, ?unc]..sort((a, b) => b.paise - a.paise);
   late final int spent;
   int payments = 0, inflow = 0, inCount = 0, own = 0, refunds = 0;
 }

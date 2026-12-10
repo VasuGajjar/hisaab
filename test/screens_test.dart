@@ -13,9 +13,8 @@ import 'package:tracker/data/services/platform_service.dart';
 import 'package:tracker/utils/format.dart';
 import 'package:tracker/screens/analyse.dart';
 import 'package:tracker/screens/entry.dart';
-import 'package:tracker/screens/home.dart';
-import 'package:tracker/screens/onboarding.dart';
 import 'package:tracker/routing/routes.dart';
+import 'package:tracker/screens/onboarding.dart';
 import 'package:tracker/data/services/sms_parser.dart';
 import 'package:tracker/config/dependencies.dart';
 import 'package:tracker/ui/core/themes/theme.dart';
@@ -63,13 +62,13 @@ void main() {
   });
 
   final screens = <String, (Ledger, Widget) Function()>{
-    'home': () => (imported(), const HomeScreen()),
-    'home empty': () => (store(since: now), const HomeScreen()),
-    'home sms off': () => (store(), const HomeScreen()),
+    'home': () => (imported(), Routes.dashboard()),
+    'home empty': () => (store(since: now), Routes.dashboard()),
+    'home sms off': () => (store(), Routes.dashboard()),
     'home sms off, with history': () {
       final s = imported();
       s.settings.smsOff();
-      return (s, const HomeScreen());
+      return (s, Routes.dashboard());
     },
     for (final v in AnalyseView.values) 'analyse: ${v.name}': () => (imported(), AnalyseScreen(view: v)),
     'analyse: no category yet': () => (imported(), const AnalyseScreen(cats: {uncKey})),
@@ -246,7 +245,7 @@ void main() {
     testWidgets('home: the categories tab opens Analyse on a category (${b.name})', (tester) async {
       final s = imported();
       s.transactions.file(named(s, 'BigBasket').id, groc);
-      await pump(tester, (s, const HomeScreen()));
+      await pump(tester, (s, Routes.dashboard()));
       expect(find.text('Today'), findsOneWidget);
       await tester.tap(find.text('Categories'));
       await tester.pumpAndSettle();
@@ -265,7 +264,7 @@ void main() {
     });
 
     testWidgets('home: a sideways fling switches tabs (${b.name})', (tester) async {
-      await pump(tester, (imported(), const HomeScreen()));
+      await pump(tester, (imported(), Routes.dashboard()));
       await tester.fling(find.text('Today'), const Offset(-300, 0), 1000);
       await tester.pumpAndSettle();
       expect(find.text('No category yet'), findsOneWidget);

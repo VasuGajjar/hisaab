@@ -5,9 +5,11 @@
 // pushed, so its cubit is made once and closed with the page.
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:tracker/screens/home.dart';
+import 'package:tracker/screens/analyse.dart';
 import 'package:tracker/screens/onboarding.dart';
 import 'package:tracker/ui/core/ui/snack.dart';
+import 'package:tracker/ui/dashboard/view_models/dashboard_cubit.dart';
+import 'package:tracker/ui/dashboard/widgets/dashboard_screen.dart';
 import 'package:tracker/ui/settings/view_models/about_cubit.dart';
 import 'package:tracker/ui/settings/view_models/accounts_cubit.dart';
 import 'package:tracker/ui/settings/view_models/banks_cubit.dart';
@@ -24,9 +26,16 @@ import 'package:tracker/ui/settings/widgets/settings_screen.dart';
 import 'package:tracker/ui/settings/widgets/tags_screen.dart';
 
 abstract final class Routes {
-  // ponytail: the two below are still plain screens, until they get cubits.
-  static Widget home() => const HomeScreen();
+  // ponytail: these are still plain screens, until they get cubits.
+  static Widget analyse({Set<String> cats = const {}, AnalyseView view = AnalyseView.list}) =>
+      AnalyseScreen(cats: cats, view: view);
+
   static Widget onboarding() => const OnboardingScreen();
+
+  static Widget dashboard() => BlocProvider(
+    create: (c) => DashboardCubit(c.read(), c.read(), c.read(), c.read()),
+    child: const DashboardScreen(),
+  );
 
   static Widget settings() => BlocProvider(
     create: (c) => SettingsCubit(c.read(), c.read(), c.read(), c.read(), c.read()),

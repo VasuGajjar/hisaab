@@ -3,8 +3,7 @@ import 'dart:ui' show DartPluginRegistrant;
 import 'package:flutter/material.dart';
 import 'package:tracker/config/dependencies.dart';
 import 'package:tracker/screens/entry.dart';
-import 'package:tracker/screens/home.dart';
-import 'package:tracker/screens/onboarding.dart';
+import 'package:tracker/routing/routes.dart';
 import 'package:tracker/ui/core/themes/theme.dart';
 
 final _nav = GlobalKey<NavigatorState>();
@@ -55,7 +54,7 @@ Future<void> actionMain() => _headless((l) => l.capture.actionOne());
 
 class HisaabApp extends StatelessWidget {
   HisaabApp(this.ledger, {super.key})
-      : home = ledger.settings.onboarded ? const HomeScreen() : const OnboardingScreen();
+      : home = ledger.settings.onboarded ? Routes.dashboard() : Routes.onboarding();
   final Ledger ledger;
 
   /// Picked once at launch; onboarding moves on to Home by itself.

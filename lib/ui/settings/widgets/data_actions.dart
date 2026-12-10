@@ -51,7 +51,7 @@ Future<void> importBackup(
   if (r.error case final msg?) return toast(context, msg);
   if (!r.imported) return;
   toast(context, 'Backup imported');
-  restart(context, Routes.home());
+  restart(context, Routes.dashboard());
 }
 
 /// Asks for a bank's name and what its SMS say, then has [add] read them.

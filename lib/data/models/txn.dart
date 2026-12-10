@@ -67,6 +67,12 @@ class Txn {
   /// "Groceries", or "Groceries +1" for a split payment (capture notifications).
   String get catLabel => cat == null ? '' : (splits.length < 2 ? cat!.full : '${cat!.short} +${splits.length - 1}');
 
+  /// What a summary counts as spend: waiting for a category or filed, and not reimbursable.
+  bool get isSpend => (status == TxnStatus.needs || status == TxnStatus.filed) && !reimb;
+
+  /// Waiting on you: a spend without a category, a possible duplicate, an unreadable SMS.
+  bool get waits => status == TxnStatus.needs || status == TxnStatus.dup || status == TxnStatus.unread;
+
   /// Typed in, not read from an SMS.
   bool get manual => source != 'sms';
 
