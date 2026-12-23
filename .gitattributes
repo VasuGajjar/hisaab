@@ -1,0 +1,2 @@
+# LF in git whatever the checkout has, so Windows line endings never show as changes.
+* text=auto
