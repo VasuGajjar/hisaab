@@ -1,5 +1,7 @@
 // Bank SMS → payment facts. Pure Dart (no Flutter), so the headless isolate
 // the SMS receiver will start can run the same parser.
+import 'dart:convert';
+
 import 'package:tracker/data/models/sms.dart';
 
 const builtInBanks = [
@@ -264,6 +266,16 @@ String payeeFromVpa(String vpa) {
     if (name != null && key.startsWith(k)) return name;
   }
   return _title(local.split(RegExp(r'[._\-]')).where((w) => w.isNotEmpty).join(' '));
+}
+
+/// A number that stands for one SMS, to know it again once its text is gone.
+/// FNV-1a: unlike [String.hashCode], the same in every run and every build.
+int smsPrint(String sender, String body) {
+  var h = 0xcbf29ce484222325;
+  for (final b in utf8.encode('$sender\n$body')) {
+    h = (h ^ b) * 0x100000001b3;
+  }
+  return h;
 }
 
 /// Bank payment SMS in [inbox], grouped by bank; most SMS first, wallets last.

@@ -209,12 +209,36 @@ void main() {
     expect(by(s, 'Zepto').status, TxnStatus.needs);
   });
 
+  test('a deleted SMS stays deleted when the app is reopened; Undo still works', () {
+    final s = imported();
+    int rows() => s.transactions.between(DateTime(2026), DateTime(2027)).length;
+    final before = rows(), newest = by(s, 'Swiggy'); // 1:42 pm: every reopen reads it again
+    final undo = s.transactions.undoPoint(newest.id);
+    s.transactions.deleteTxn(newest.id);
+    expect((rows(), s.transactions.counts.sms), (before - 1, before - 1)); // its text is gone too
+
+    final again = Ledger(s.db, clock: () => now)..capture.fileInbox(sampleInbox(now));
+    expect(again.transactions.txn(newest.id), isNull);
+    expect(rows(), before - 1);
+
+    undo();
+    s.capture.fileInbox(sampleInbox(now));
+    expect((rows(), s.transactions.txn(newest.id)!.raw.isNotEmpty), (before, true));
+  });
+
+  test('raw SMS not kept: reopening reads nothing twice', () {
+    final s = imported()..settings.keepRaw = false;
+    final before = s.transactions.between(DateTime(2026), DateTime(2027)).length;
+    final again = Ledger(s.db, clock: () => now)..capture.fileInbox(sampleInbox(now));
+    expect(again.transactions.between(DateTime(2026), DateTime(2027)).length, before);
+  });
+
   test('upgrades a v1 ledger in place', () {
     final s = imported();
-    // Back to v1: undo v2 to v7, and bring back v1's sender allowlist.
+    // Back to v1: undo v2 to v8, and bring back v1's sender allowlist.
     s.db.execute('''
       DROP TABLE splits; DROP TABLE categories; ALTER TABLE merchants DROP COLUMN own;
-      DROP TABLE banks; DROP TABLE formats; ALTER TABLE accounts DROP COLUMN alias;
+      DROP TABLE banks; DROP TABLE formats; ALTER TABLE accounts DROP COLUMN alias; DROP TABLE read_sms;
       ALTER TABLE accounts ADD COLUMN tracked INTEGER NOT NULL DEFAULT 1;
       CREATE TABLE senders (code TEXT PRIMARY KEY, bank TEXT NOT NULL, dup_only INTEGER NOT NULL DEFAULT 0,
         enabled INTEGER NOT NULL DEFAULT 1) STRICT;
@@ -234,12 +258,22 @@ void main() {
     final s = imported();
     s.categories.saveCat(name: 'Pets', style: travel);
     // Back to v6: categories had an icon name.
-    s.db.execute("ALTER TABLE categories ADD COLUMN icon TEXT NOT NULL DEFAULT 'grid'");
+    s.db.execute("DROP TABLE read_sms; ALTER TABLE categories ADD COLUMN icon TEXT NOT NULL DEFAULT 'grid'");
     s.db.userVersion = 6;
     final up = Ledger(s.db, clock: () => now);
     expect(up.db.userVersion, LedgerDatabase.version);
     expect([for (final r in up.db.select('PRAGMA table_info(categories)')) r['name']], isNot(contains('icon')));
     expect((cats.length, cats.last.full, up.categories.catStyle(cats.last)), (12, 'Pets', 'travel'));
+  });
+
+  test('v8 knows the SMS an older build read, deleted or not from then on', () {
+    final s = imported();
+    s.db.execute('DROP TABLE read_sms'); // back to v7
+    s.db.userVersion = 7;
+    final up = Ledger(s.db, clock: () => now), before = up.transactions.counts.txns;
+    up.transactions.deleteTxn(by(up, 'Swiggy').id);
+    up.capture.fileInbox(sampleInbox(now));
+    expect(up.transactions.counts.txns, before - 1);
   });
 
   test('split: each share counts in its category; one category undoes it', () {
@@ -459,4 +493,8 @@ void main() {
     expect(currency.code, 'INR');
     expect((s.settings.onboarded, s.transactions.isEmpty, cats.length, s.accounts.banks.length, s.accounts.banksOn, s.accounts.all.isEmpty),
         (false, true, 11, builtInBanks.length, builtInBanks.length, true));
+    // Starting over reads the same inbox afresh.
+    final inbox = sampleInbox(now);
+    s.capture.finishOnboarding(sms: true, since: DateTime(2026, 11), found: scanInbox(inbox), inbox: inbox);
+    expect(s.transactions.queue().length, 11);
   });}

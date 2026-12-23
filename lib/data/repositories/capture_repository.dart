@@ -105,10 +105,11 @@ class CaptureRepository extends Repository {
     if (raw == null) return null;
     final f = raw.complete ? null : db.select('SELECT * FROM formats WHERE shape = ?', [smsShape(body)]).firstOrNull;
     final p = f == null ? raw : raw.taught(f['inflow'] == 1, f['name'] as String);
-    // Seen before: same sender and text within a day. Not an exact time
-    // match: the receiver and the inbox can stamp one SMS a moment apart.
-    if (db.select('SELECT 1 FROM sms WHERE sender = ? AND body = ? AND ABS(at - ?) < ?',
-        [header, body, epochMs(at), const Duration(days: 1).inMilliseconds]).isNotEmpty) {
+    // Read before, even if deleted since: same sender and text within a day.
+    // Not an exact time match: the receiver and the inbox can stamp one SMS a
+    // moment apart.
+    if (db.select('SELECT 1 FROM read_sms WHERE print = ? AND ABS(at - ?) < ?',
+        [smsPrint(header, body), epochMs(at), const Duration(days: 1).inMilliseconds]).isNotEmpty) {
       return null;
     }
     final bank = b.name, dupOnly = b.dupOnly;
@@ -137,6 +138,7 @@ class CaptureRepository extends Repository {
     // matching; the bank SMS is the source either way.
     if (twin == null && dupOnly) return null;
 
+    database.markRead(header, body, epochMs(at));
     final row = <String, Object?>{
       'paise': p.paise,
       'at': epochMs(at),

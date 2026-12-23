@@ -95,7 +95,7 @@ class BackupRepository extends Repository {
   /// Deletes everything; the app starts over at onboarding.
   void wipe() {
     tx(() {
-      for (final t in ['splits', 'tags', 'txns', 'sms', 'merchants', 'accounts', 'banks', 'settings', 'categories', 'formats']) {
+      for (final t in ['splits', 'tags', 'txns', 'sms', 'read_sms', 'merchants', 'accounts', 'banks', 'settings', 'categories', 'formats']) {
         db.execute('DELETE FROM $t');
       }
       database.seedCategories();

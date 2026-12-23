@@ -128,6 +128,17 @@ const _v6 = "ALTER TABLE accounts ADD COLUMN alias TEXT NOT NULL DEFAULT '';";
 /// v7: categories lose their icons; a category is a name and a colour.
 const _v7 = 'ALTER TABLE categories DROP COLUMN icon;';
 
+/// v8: which SMS were read, by [smsPrint], not their text. It outlives the
+/// raw SMS (deleted, or past its 30 days), so reading the inbox again doesn't
+/// bring a payment back.
+const _v8 = '''
+CREATE TABLE read_sms (
+  print INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (print, at)
+) STRICT, WITHOUT ROWID;
+''';
+
 /// "HDFC ••1111", then its name if you gave it one: "HDFC ••1111 · Salary".
 /// Bank first: the Entry sheet reads the bank back as the label's first word.
 String accountLabel(Row r) {
@@ -150,7 +161,7 @@ class LedgerDatabase {
   factory LedgerDatabase.memory({DateTime Function()? clock}) => LedgerDatabase(sqlite3.openInMemory(), clock: clock);
 
   /// The schema this build writes; older ledgers (and backups) are upgraded.
-  static const version = 7;
+  static const version = 8;
 
   final Database db;
   final DateTime Function() now;
@@ -210,6 +221,15 @@ class LedgerDatabase {
       db.execute(_v7);
       db.userVersion = 7;
     }
+    if (db.userVersion == 7) {
+      tx(() {
+        db.execute(_v8);
+        for (final r in db.select('SELECT sender, body, at FROM sms')) {
+          markRead(r['sender'] as String, r['body'] as String, r['at'] as int);
+        }
+      });
+      db.userVersion = 8;
+    }
   }
 
   void seedCategories() {
@@ -222,6 +242,10 @@ class LedgerDatabase {
   void setBankEnabled(String name, bool on) => db.execute(
       'INSERT INTO banks (name, enabled) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET enabled = excluded.enabled',
       [name, on ? 1 : 0]);
+
+  /// Remembers that an SMS was read, whatever becomes of its text.
+  void markRead(String sender, String body, int at) =>
+      db.execute('INSERT OR IGNORE INTO read_sms VALUES (?, ?)', [smsPrint(sender, body), at]);
 
   T tx<T>(T Function() body) {
     db.execute('SAVEPOINT tx');

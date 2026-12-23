@@ -373,7 +373,8 @@ LEFT JOIN sms s ON s.id = t.sms_id''';
           if (smsShape(r['body'] as String) == shape) r['id'] as int,
       ];
 
-  /// Deletes a row and its raw SMS.
+  /// Deletes a row and its raw SMS. The SMS stays marked as read, so the next
+  /// look at the inbox doesn't bring it back.
   void deleteTxn(int id) {
     tx(() {
       final sms = db.select('SELECT sms_id FROM txns WHERE id = ?', [id]).firstOrNull?['sms_id'];

@@ -3,6 +3,11 @@ import 'package:tracker/data/models/sms.dart';
 import 'package:tracker/data/services/sms_parser.dart';
 
 void main() {
+  test('an SMS fingerprint never changes (ledgers store it), and differs by text', () {
+    expect(smsPrint('VM-HDFCBK', 'Rs.450.00 debited ₹'), 8960379049814295251);
+    expect(smsPrint('VM-HDFCBK', 'Rs.451.00 debited ₹'), 5974979124330784690);
+  });
+
   test('bank from the sender ID, else the text', () {
     expect(bankOf('VM-HDFCBK', '')?.name, 'HDFC');
     expect(bankOf('JD-AXISBK-S', '')?.name, 'Axis');
