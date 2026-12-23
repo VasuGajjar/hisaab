@@ -14,7 +14,7 @@ import 'package:tracker/ui/core/ui/text_input.dart';
 import 'package:tracker/ui/entry/view_models/entry_cubit.dart';
 import 'package:tracker/ui/entry/widgets/amount_field.dart';
 import 'package:tracker/ui/entry/widgets/sms_card.dart';
-import 'package:tracker/ui/settings/widgets/category_sheets.dart';
+import 'package:tracker/ui/shared/widgets/category_sheets.dart';
 import 'package:tracker/utils/format.dart';
 
 /// Called when an item is dealt with: the page pops, or the queue moves on.
@@ -60,7 +60,7 @@ Widget? entryAttention(BuildContext context, EntryState s, EntryDone onDone) {
         title: 'Same payment, reported twice?',
         text:
             '${t!.sender} sent the same amount${sameRef ? ' and UPI Ref' : ''} '
-            '${mins == 0 ? 'in the same minute' : '$mins minute${mins == 1 ? '' : 's'} later'}.',
+            '${mins == 0 ? 'in the same minute' : '${plural(mins, 'minute')} later'}.',
         actions: [('Keep both', () => resolve(DupChoice.kept)), ('Merge into one', () => resolve(DupChoice.merged))],
       );
     default:
@@ -76,29 +76,23 @@ class PaidWith extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<EntryCubit>();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
+    return LabeledField(
+      s.income || (s.t?.inflow ?? false) ? 'Received in' : 'Paid from',
       children: [
-        FieldLabel(s.income || (s.t?.inflow ?? false) ? 'Received in' : 'Paid from'),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final a in s.accounts)
-              HChip(
-                a.label,
-                kind: !s.cash && s.account == a.id ? ChipKind.sel : ChipKind.plain,
-                onTap: () => cubit.payWith(cash: false, account: a.id),
-              ),
-            HChip('Cash', kind: s.cash ? ChipKind.sel : ChipKind.plain, onTap: () => cubit.payWith(cash: true)),
+        ChipWrap([
+          for (final a in s.accounts)
             HChip(
-              s.accounts.isEmpty ? 'Bank account' : 'Another account',
-              kind: !s.cash && s.account == null ? ChipKind.sel : ChipKind.plain,
-              onTap: () => cubit.payWith(cash: false),
+              a.label,
+              kind: !s.cash && s.account == a.id ? ChipKind.sel : ChipKind.plain,
+              onTap: () => cubit.payWith(cash: false, account: a.id),
             ),
-          ],
-        ),
+          HChip('Cash', kind: s.cash ? ChipKind.sel : ChipKind.plain, onTap: () => cubit.payWith(cash: true)),
+          HChip(
+            s.accounts.isEmpty ? 'Bank account' : 'Another account',
+            kind: !s.cash && s.account == null ? ChipKind.sel : ChipKind.plain,
+            onTap: () => cubit.payWith(cash: false),
+          ),
+        ]),
       ],
     );
   }
@@ -215,11 +209,10 @@ class MoneyChoices extends StatelessWidget {
       ('income', 'Income', 'Salary, interest, cashback'),
       ('ignore', 'Not related', 'Leave it out of totals'),
     ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
+    return LabeledField(
+      'What is this money',
+      trailing: 'pick one',
       children: [
-        const FieldLabel('What is this money', trailing: 'pick one'),
         CardGroup([
           for (final (k, l1, l2) in options)
             Semantics(
@@ -250,74 +243,57 @@ List<Widget> entryDetails(BuildContext context, EntryState s, EntryDone onDone) 
   return [
     if (m == EntryMode.credit) MoneyChoices(s),
     if (m == EntryMode.manual && s.income)
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 8,
+      LabeledField(
+        'What is it',
         children: [
-          const FieldLabel('What is it'),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (label, _) in incomeKinds)
-                HChip(label, kind: s.kind == label ? ChipKind.sel : ChipKind.plain, onTap: () => cubit.setKind(label)),
-            ],
-          ),
+          ChipWrap([
+            for (final (label, _) in incomeKinds)
+              HChip(label, kind: s.kind == label ? ChipKind.sel : ChipKind.plain, onTap: () => cubit.setKind(label)),
+          ]),
         ],
       ),
     if (s.picksCategory)
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 8,
+      LabeledField(
+        'Category',
+        trailing: hint.isEmpty ? null : hint,
         children: [
-          FieldLabel('Category', trailing: hint.isEmpty ? null : hint),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final c in s.categoryOrder)
-                HChip(
-                  c.short,
-                  cat: c,
-                  why: sugg[c],
-                  kind: s.selected.contains(c) ? ChipKind.sel : (sugg.containsKey(c) ? ChipKind.sugg : ChipKind.plain),
-                  onTap: () {
-                    if (cubit.pick(c) case final done?) onDone(done);
-                  },
-                ),
-              HChip('New', kind: ChipKind.add, icon: Icons.add_rounded, onTap: () => editCategory(context, null)),
-            ],
-          ),
+          ChipWrap([
+            for (final c in s.categoryOrder)
+              HChip(
+                c.short,
+                cat: c,
+                why: sugg[c],
+                kind: s.selected.contains(c) ? ChipKind.sel : (sugg.containsKey(c) ? ChipKind.sugg : ChipKind.plain),
+                onTap: () {
+                  if (cubit.pick(c) case final done?) onDone(done);
+                },
+              ),
+            HChip('New', kind: ChipKind.add, icon: Icons.add_rounded, onTap: () => editCategory(context, null)),
+          ]),
           if (s.selected.length > 1 && s.paise > 0)
             Text('${rupees(s.paise)} counts in full under each.', style: T.s.copyWith(color: hc.muted)),
         ],
       ),
-    Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
+    LabeledField(
+      'Tags',
       children: [
-        const FieldLabel('Tags'),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final tag in {...s.tags, ...s.tagsInUse})
-              HChip(
-                '# $tag',
-                kind: s.tags.contains(tag) ? ChipKind.tagSel : ChipKind.tag,
-                onTap: () => cubit.toggleTag(tag),
-              ),
+        ChipWrap([
+          for (final tag in {...s.tags, ...s.tagsInUse})
             HChip(
-              'New tag',
-              kind: ChipKind.add,
-              icon: Icons.add_rounded,
-              onTap: () async {
-                final tag = await askTag(context);
-                if (tag != null) cubit.addTag(tag);
-              },
+              '# $tag',
+              kind: s.tags.contains(tag) ? ChipKind.tagSel : ChipKind.tag,
+              onTap: () => cubit.toggleTag(tag),
             ),
-          ],
-        ),
+          HChip(
+            'New tag',
+            kind: ChipKind.add,
+            icon: Icons.add_rounded,
+            onTap: () async {
+              final tag = await askTag(context);
+              if (tag != null) cubit.addTag(tag);
+            },
+          ),
+        ]),
       ],
     ),
     InkField(label: 'Note', hint: 'Add a note (optional)', initial: s.note, onChanged: cubit.setNote),

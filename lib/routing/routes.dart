@@ -5,24 +5,23 @@
 // pushed, so its cubit is made once and closed with the page.
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:tracker/data/models/txn.dart';
+import 'package:tracker/data/repositories/transaction_repository.dart';
 import 'package:tracker/ui/analyse/view_models/analyse_cubit.dart';
 import 'package:tracker/ui/analyse/view_models/analyse_filters.dart';
 import 'package:tracker/ui/analyse/widgets/analyse_screen.dart';
-import 'package:tracker/ui/onboarding/view_models/onboarding_cubit.dart';
-import 'package:tracker/ui/onboarding/widgets/onboarding_screen.dart';
-import 'package:tracker/data/models/txn.dart';
-import 'package:tracker/data/repositories/transaction_repository.dart';
 import 'package:tracker/ui/core/ui/snack.dart';
+import 'package:tracker/ui/dashboard/view_models/dashboard_cubit.dart';
+import 'package:tracker/ui/dashboard/widgets/dashboard_screen.dart';
 import 'package:tracker/ui/entry/view_models/entry_cubit.dart';
 import 'package:tracker/ui/entry/view_models/review_cubit.dart';
 import 'package:tracker/ui/entry/widgets/entry_screen.dart';
 import 'package:tracker/ui/entry/widgets/review_screen.dart';
-import 'package:tracker/ui/dashboard/view_models/dashboard_cubit.dart';
-import 'package:tracker/ui/dashboard/widgets/dashboard_screen.dart';
+import 'package:tracker/ui/onboarding/view_models/onboarding_cubit.dart';
+import 'package:tracker/ui/onboarding/widgets/onboarding_screen.dart';
 import 'package:tracker/ui/settings/view_models/about_cubit.dart';
 import 'package:tracker/ui/settings/view_models/accounts_cubit.dart';
 import 'package:tracker/ui/settings/view_models/banks_cubit.dart';
-import 'package:tracker/ui/settings/view_models/categories_cubit.dart';
 import 'package:tracker/ui/settings/view_models/rules_cubit.dart';
 import 'package:tracker/ui/settings/view_models/settings_cubit.dart';
 import 'package:tracker/ui/settings/view_models/tags_cubit.dart';
@@ -33,6 +32,7 @@ import 'package:tracker/ui/settings/widgets/categories_screen.dart';
 import 'package:tracker/ui/settings/widgets/rules_screen.dart';
 import 'package:tracker/ui/settings/widgets/settings_screen.dart';
 import 'package:tracker/ui/settings/widgets/tags_screen.dart';
+import 'package:tracker/ui/shared/view_models/categories_cubit.dart';
 
 abstract final class Routes {
   static Widget analyse({Set<String> cats = const {}, AnalyseView view = AnalyseView.list}) => BlocProvider(

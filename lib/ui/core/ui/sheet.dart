@@ -102,3 +102,20 @@ class Opt extends StatelessWidget {
     );
   }
 }
+
+/// The padding of a sheet's contents, clear of the system bar. [keyboard]:
+/// for a sheet with a text field, it scrolls and rises above the keyboard.
+class SheetBody extends StatelessWidget {
+  const SheetBody({super.key, required this.child, this.keyboard = false});
+  final Widget child;
+  final bool keyboard;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Padding(
+      padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + (keyboard ? MediaQuery.viewInsetsOf(context).bottom : 0)),
+      child: keyboard ? SingleChildScrollView(child: child) : child,
+    ),
+  );
+}

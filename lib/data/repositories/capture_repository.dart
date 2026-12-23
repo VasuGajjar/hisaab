@@ -3,6 +3,7 @@
 import 'package:flutter/widgets.dart' show AppLifecycleListener, WidgetsBinding;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:tracker/data/models/category.dart';
+import 'package:tracker/data/models/sms.dart';
 import 'package:tracker/data/models/summary.dart';
 import 'package:tracker/data/models/txn.dart';
 import 'package:tracker/data/repositories/account_repository.dart';
@@ -243,7 +244,7 @@ class CaptureRepository extends Repository {
       final names = q.map((t) => t.name).toSet().toList();
       return (
         pending: true,
-        title: '${q.length} payment${q.length == 1 ? '' : 's'} need${q.length == 1 ? 's' : ''} details',
+        title: '${plural(q.length, 'payment')} need${q.length == 1 ? 's' : ''} details',
         text: '${names.take(2).join(', ')}${names.length > 2 ? ' and ${names.length - 2} more' : ''} · ${rupees(total, dec: false)}',
         lines: [
           for (final t in needs.take(3)) '${t.name}  ${rupees(t.paise)}',
@@ -257,7 +258,7 @@ class CaptureRepository extends Repository {
     return (
       pending: false,
       title: 'All caught up today',
-      text: '${st.payments == 0 ? '' : '${st.payments} payment${st.payments == 1 ? '' : 's'} filed · ${rupees(st.spent, dec: false)} out. '}'
+      text: '${st.payments == 0 ? '' : '${plural(st.payments, 'payment')} filed · ${rupees(st.spent, dec: false)} out. '}'
           'Paid anything in cash or from another account?',
       lines: const [],
       summary: '',

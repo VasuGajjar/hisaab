@@ -1,5 +1,6 @@
 // Banks, accounts, learned SMS formats and the payees that are you.
 import 'package:tracker/data/models/account.dart';
+import 'package:tracker/data/models/sms.dart';
 import 'package:tracker/data/repositories/repository.dart';
 import 'package:tracker/data/services/ledger_database.dart';
 import 'package:tracker/data/services/sms_parser.dart';

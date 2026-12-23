@@ -61,33 +61,15 @@ class Ledger {
     platform: platform,
   );
 
-  /// Shortcuts for the pieces of the database tests and screens reach for.
+  /// Shortcuts for the pieces of the database that tests reach for.
   Database get db => database.db;
   DateTime Function() get now => database.now;
 
   void dispose() => database.close();
 }
 
-// ponytail: until the screens move to cubits, they read the ledger from here
-// and rebuild on any change. Goes when the last screen has its cubit.
-class _Changes extends ChangeNotifier {
-  _Changes(Ledger l) {
-    l.database.changes.listen((_) => notifyListeners());
-  }
-}
-
-class LedgerScope extends InheritedNotifier<ChangeNotifier> {
-  LedgerScope({super.key, required this.ledger, required super.child}) : super(notifier: _Changes(ledger));
-  final Ledger ledger;
-}
-
-extension LedgerContext on BuildContext {
-  Ledger get ledger => dependOnInheritedWidgetOfExactType<LedgerScope>()!.ledger;
-}
-
 /// Puts the ledger above [child]: every repository, for the routes to hand to
-/// their cubits (`context.read<TransactionRepository>()`), and, until the
-/// last screen has a cubit, the ledger itself.
+/// their cubits (`context.read<TransactionRepository>()`).
 Widget provideLedger(Ledger ledger, {required Widget child}) => MultiRepositoryProvider(
       providers: [
         RepositoryProvider.value(value: ledger.settings),
@@ -97,5 +79,5 @@ Widget provideLedger(Ledger ledger, {required Widget child}) => MultiRepositoryP
         RepositoryProvider.value(value: ledger.capture),
         RepositoryProvider.value(value: ledger.backup),
       ],
-      child: LedgerScope(ledger: ledger, child: child),
+      child: child,
     );

@@ -1,7 +1,7 @@
 // Categories: the list in your order, and the editor for one.
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tracker/data/models/category.dart';
 import 'package:tracker/data/repositories/category_repository.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tracker/utils/ledger_cubit.dart';
 
 class CategoriesState {
@@ -52,6 +52,13 @@ class CategoryEditorCubit extends Cubit<CategoryEditorState> {
 
   /// What is filed under the category being edited.
   CatUsage get usage => _categories.catUsage(cat!);
+
+  /// Where its payments can go once it's deleted, and the one offered first.
+  List<Cat> get targets => [
+    for (final x in cats)
+      if (x != cat) x,
+  ];
+  Cat get defaultTarget => catOf('other')!;
 
   void delete(Cat to) => _categories.deleteCat(cat!, to);
 }

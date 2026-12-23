@@ -6,8 +6,8 @@ import 'package:tracker/ui/core/ui/button.dart';
 import 'package:tracker/ui/core/ui/list.dart';
 import 'package:tracker/ui/core/ui/money.dart';
 import 'package:tracker/ui/core/ui/page.dart';
-import 'package:tracker/ui/settings/view_models/categories_cubit.dart';
-import 'package:tracker/ui/settings/widgets/category_sheets.dart';
+import 'package:tracker/ui/shared/view_models/categories_cubit.dart';
+import 'package:tracker/ui/shared/widgets/category_sheets.dart';
 import 'package:tracker/utils/format.dart';
 
 class CategoriesScreen extends StatelessWidget {

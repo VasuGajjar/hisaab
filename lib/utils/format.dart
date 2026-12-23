@@ -59,7 +59,7 @@ const currencies = [
 /// [code]'s currency; rupees for none, or one this build doesn't know.
 Currency currencyOf(String? code) => currencies.firstWhere((c) => c.code == code, orElse: () => currencies.first);
 
-/// The currency every amount is shown in. The Store sets it from settings.
+/// The currency every amount is shown in. SettingsRepository sets it.
 Currency currency = currencies.first;
 
 /// Grouped the chosen currency's way.
@@ -67,7 +67,7 @@ String group(int n) => currency.lakh ? groupIN(n) : group3(n);
 
 /// Paise → ("14,366", ".90").
 (String, String) money(int paise) =>
-    (group(paise.abs() ~/ 100), '.${(paise.abs() % 100).toString().padLeft(2, '0')}');
+    (group(paise.abs() ~/ 100), '.${pad2(paise.abs() % 100)}');
 
 /// Paise → "₹1,326.40", in the chosen currency.
 String rupees(int paise, {bool dec = true}) {
@@ -77,19 +77,23 @@ String rupees(int paise, {bool dec = true}) {
 
 String time12(DateTime t) {
   final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
-  return '$h:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'am' : 'pm'}';
+  return '$h:${pad2(t.minute)} ${t.hour < 12 ? 'am' : 'pm'}';
 }
 
-String _pad(int n) => n.toString().padLeft(2, '0');
+/// Two digits: 7 → "07".
+String pad2(int n) => n.toString().padLeft(2, '0');
+
+/// A time as the 24-hour clock shows it: "09:05".
+String hm24(DateTime t) => '${pad2(t.hour)}:${pad2(t.minute)}';
 
 /// "08 Nov".
-String dayMon(DateTime t) => '${_pad(t.day)} ${_months[t.month - 1]}';
+String dayMon(DateTime t) => '${pad2(t.day)} ${_months[t.month - 1]}';
 
 /// "Sun 08 Nov".
 String dowDayMon(DateTime t) => '${_days[t.weekday - 1]} ${dayMon(t)}';
 
 /// "08-11-26", as bank SMS write it.
-String smsDate(DateTime t) => '${_pad(t.day)}-${_pad(t.month)}-${_pad(t.year % 100)}';
+String smsDate(DateTime t) => '${pad2(t.day)}-${pad2(t.month)}-${pad2(t.year % 100)}';
 
 const _monthsFull = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -109,7 +113,6 @@ DateTime monthStart(DateTime t) => DateTime(t.year, t.month);
 DateTime nextMonth(DateTime t) => DateTime(t.year, t.month + 1);
 DateTime dayStart(DateTime t) => DateTime(t.year, t.month, t.day);
 bool sameDay(DateTime a, DateTime b) => dayStart(a) == dayStart(b);
-
 
 /// Whether [s] is an amount as it's typed: at most 7 rupee digits, one '.',
 /// 2 decimals, no leading zeros. "" and "12." are fine on the way.
@@ -137,7 +140,7 @@ String kShort(int paise) {
 String plural(int n, String one) => '$n $one${n == 1 ? '' : 's'}';
 
 /// "2026-11-08", for file names.
-String ymd(DateTime d) => '${d.year}-${_pad(d.month)}-${_pad(d.day)}';
+String ymd(DateTime d) => '${d.year}-${pad2(d.month)}-${pad2(d.day)}';
 
 /// Paise → "₹1,326.40", or "₹1,326" when there are no paise.
 String amt(int paise) => rupees(paise, dec: paise % 100 != 0);

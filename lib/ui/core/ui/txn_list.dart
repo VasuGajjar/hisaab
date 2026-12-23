@@ -35,7 +35,6 @@ String txnKind(Txn t) => switch (t.status) {
     t.cat == null ? 'Filed' : (t.splits.length < 2 ? t.cat!.short : '${t.cat!.short} +${t.splits.length - 1}'),
 };
 
-
 /// One payment: dot, payee, what · when · where, amount. [dated]: the day,
 /// not just the time. [detail]: tags and the note too.
 class TxnTile extends StatelessWidget {

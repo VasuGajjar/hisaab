@@ -2,6 +2,7 @@
 // time → banks) and what they gather before the ledger is opened.
 import 'package:flutter/material.dart' show TimeOfDay;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:tracker/data/models/sms.dart';
 import 'package:tracker/data/repositories/account_repository.dart';
 import 'package:tracker/data/repositories/backup_repository.dart';
 import 'package:tracker/data/repositories/capture_repository.dart';

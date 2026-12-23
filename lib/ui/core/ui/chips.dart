@@ -110,3 +110,12 @@ class FChip extends StatelessWidget {
     );
   }
 }
+
+/// Chips side by side, wrapping onto the next line.
+class ChipWrap extends StatelessWidget {
+  const ChipWrap(this.children, {super.key});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 8, children: children);
+}

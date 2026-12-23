@@ -98,7 +98,6 @@ class WaitingBar extends StatelessWidget {
   }
 }
 
-
 /// SMS access is off: say so. The list still shows what was captured before.
 class SmsOffBanner extends StatelessWidget {
   const SmsOffBanner({super.key, required this.lastCapture, required this.onTurnOn});
@@ -150,7 +149,7 @@ class WaitingForFirst extends StatelessWidget {
           Li(
             title: accounts.isEmpty
                 ? 'Watching for bank SMS'
-                : 'Watching ${accounts.length} account${accounts.length == 1 ? '' : 's'}',
+                : 'Watching ${plural(accounts.length, 'account')}',
             sub: accounts.isEmpty ? 'Any bank on the list is picked up' : accounts.join(' · '),
           ),
           Li(

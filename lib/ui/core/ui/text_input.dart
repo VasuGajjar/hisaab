@@ -58,15 +58,8 @@ class _InkFieldState extends State<InkField> {
         if (widget.label != null) FieldLabel(widget.label!),
         GestureDetector(
           onTap: _f.requestFocus,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: hc.card,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: _f.hasFocus ? hc.ink : hc.line),
-            ),
-            alignment: Alignment.centerLeft,
+          child: FieldBox(
+            focused: _f.hasFocus,
             child: TextField(
               controller: _c,
               focusNode: _f,
@@ -81,6 +74,47 @@ class _InkFieldState extends State<InkField> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A small capital label over [children]: a field, or a group of chips.
+class LabeledField extends StatelessWidget {
+  const LabeledField(this.label, {super.key, this.trailing, required this.children});
+  final String label;
+  final String? trailing;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 8,
+    children: [
+      FieldLabel(label, trailing: trailing),
+      ...children,
+    ],
+  );
+}
+
+/// The outlined 48 dp box of a text field; the border darkens while [focused].
+class FieldBox extends StatelessWidget {
+  const FieldBox({super.key, required this.child, this.focused = false});
+  final Widget child;
+  final bool focused;
+
+  @override
+  Widget build(BuildContext context) {
+    final hc = context.hc;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: hc.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: focused ? hc.ink : hc.line),
+      ),
+      alignment: Alignment.centerLeft,
+      child: child,
     );
   }
 }

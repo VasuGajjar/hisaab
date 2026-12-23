@@ -15,11 +15,9 @@ class SmsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = s.smsSource!, dup = s.mode == EntryMode.dup ? s.t! : null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
+    return LabeledField(
+      'Read from SMS',
       children: [
-        const FieldLabel('Read from SMS'),
         Receipt(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

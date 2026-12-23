@@ -2,8 +2,8 @@
 // per day, money in and out by month, a category pie, category bars, and
 // spend by account.
 import 'package:flutter/material.dart';
+import 'package:tracker/data/models/category.dart';
 import 'package:tracker/data/models/summary.dart';
-import 'package:tracker/ui/analyse/view_models/analyse_filters.dart';
 import 'package:tracker/ui/analyse/view_models/analyse_reports.dart';
 import 'package:tracker/ui/core/themes/theme.dart';
 import 'package:tracker/ui/core/ui/charts.dart';

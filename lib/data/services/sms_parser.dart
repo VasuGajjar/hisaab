@@ -1,23 +1,6 @@
 // Bank SMS → payment facts. Pure Dart (no Flutter), so the headless isolate
 // the SMS receiver will start can run the same parser.
-
-typedef Sms = ({String sender, String body, DateTime at});
-
-/// A bank, known by [ids] inside a sender ID ('JD-AXISBK-S' has AXIS) or
-/// by [words] in an SMS's text ('…your Axis Bank a/c').
-class Bank {
-  const Bank(this.name, this.ids, this.words, {this.dupOnly = false});
-  final String name;
-
-  /// Letters (or digits, for a phone number) a sender ID contains.
-  final List<String> ids;
-
-  /// Whole words in the text, any case.
-  final List<String> words;
-
-  /// A wallet that echoes a bank's SMS: read only to spot duplicates.
-  final bool dupOnly;
-}
+import 'package:tracker/data/models/sms.dart';
 
 const builtInBanks = [
   Bank('HDFC', ['HDFC'], ['HDFC']),
@@ -281,16 +264,6 @@ String payeeFromVpa(String vpa) {
     if (name != null && key.startsWith(k)) return name;
   }
   return _title(local.split(RegExp(r'[._\-]')).where((w) => w.isNotEmpty).join(' '));
-}
-
-/// One bank (or wallet) seen in an inbox, for onboarding.
-class Found {
-  Found(this.bank);
-  final Bank bank;
-
-  /// Account numbers (last digits) its SMS mention.
-  final accounts = <String>{};
-  int count = 0;
 }
 
 /// Bank payment SMS in [inbox], grouped by bank; most SMS first, wallets last.

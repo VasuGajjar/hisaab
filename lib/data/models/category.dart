@@ -34,9 +34,12 @@ const other = Cat('other', 'Other', 'Other', Color(0xFF787E90), Color(0xFFA4AABB
 /// The built-in categories; their colours are also the palette new ones pick from.
 const builtInCats = [food, groc, trans, shop, bills, home, health, fun, travel, edu, other];
 
-/// The categories in the user's order, as renamed and added. The store
-/// reloads it from the database.
-// ponytail: a global the store writes; widgets read it on their next build.
+/// Category filter keys for "no category yet" and "money in".
+const uncKey = '_unc', incKey = '_inc';
+
+/// The categories in the user's order, as renamed and added.
+/// CategoryRepository reloads it from the database.
+// ponytail: a global the repository writes; cubits hand it to their widgets.
 List<Cat> cats = builtInCats;
 
 /// A stored category key → its category; unknown keys read as Other.

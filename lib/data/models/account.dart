@@ -1,5 +1,5 @@
 // One of your accounts, and the banks and payees around them.
-import 'package:tracker/data/services/sms_parser.dart';
+import 'package:tracker/data/models/sms.dart';
 
 /// One of your accounts; [label] is how payments show it.
 typedef Account = ({int id, String bank, String last4, String alias, String label});

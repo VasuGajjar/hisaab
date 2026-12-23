@@ -12,6 +12,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracker/data/models/category.dart';
+import 'package:tracker/data/models/sms.dart';
 import 'package:tracker/data/models/summary.dart';
 import 'package:tracker/data/models/txn.dart';
 import 'package:tracker/utils/format.dart';

@@ -13,6 +13,7 @@ import 'package:tracker/ui/core/ui/button.dart';
 import 'package:tracker/ui/core/ui/chips.dart';
 import 'package:tracker/ui/core/ui/list.dart';
 import 'package:tracker/ui/core/ui/sheet.dart';
+import 'package:tracker/ui/core/ui/text_input.dart';
 import 'package:tracker/utils/format.dart';
 
 /// Opens the sheet for one filter chip. The sheet is its own route, so it
@@ -54,7 +55,7 @@ class FilterSheet extends StatelessWidget {
             'pick any',
             [
               for (final (i, (key, label, color)) in [
-                for (final x in cats) (x.key, x.short, x.of(c)),
+                for (final x in cubit.categories) (x.key, x.short, x.of(c)),
                 (uncKey, 'No category yet', hc.faint),
                 (incKey, 'Money in', hc.down),
               ].indexed)
@@ -63,7 +64,7 @@ class FilterSheet extends StatelessWidget {
                   dot: color,
                   on: f.cats.contains(key),
                   count: '${s.countInSpan((t) => catKeys(t).contains(key))}',
-                  last: i == cats.length + 1,
+                  last: i == cubit.categories.length + 1,
                   onTap: () => cubit.toggleCategory(key),
                 ),
             ],
@@ -138,44 +139,39 @@ class FilterSheet extends StatelessWidget {
           ),
         };
 
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(20, 4, 20, 20 + MediaQuery.viewInsetsOf(c).bottom),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 14,
+        return SheetBody(
+          keyboard: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 14,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Expanded(child: Text(title, style: T.h)),
-                      Text(hint, style: T.s.copyWith(color: hc.muted)),
-                    ],
+                  Expanded(child: Text(title, style: T.h)),
+                  Text(hint, style: T.s.copyWith(color: hc.muted)),
+                ],
+              ),
+              Column(children: opts),
+              ?extra,
+              Row(
+                spacing: 12,
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () {
+                        clear();
+                        Navigator.pop(c);
+                      },
+                      child: const Text('Clear'),
+                    ),
                   ),
-                  Column(children: opts),
-                  ?extra,
-                  Row(
-                    spacing: 12,
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () {
-                            clear();
-                            Navigator.pop(c);
-                          },
-                          child: const Text('Clear'),
-                        ),
-                      ),
-                      Expanded(
-                        child: FilledButton(onPressed: () => Navigator.pop(c), child: Text('Show ${s.rows.length}')),
-                      ),
-                    ],
+                  Expanded(
+                    child: FilledButton(onPressed: () => Navigator.pop(c), child: Text('Show ${s.rows.length}')),
                   ),
                 ],
               ),
-            ),
+            ],
           ),
         );
       },
@@ -324,14 +320,7 @@ class _AmountRangeState extends State<AmountRange> {
     final hc = context.hc, f = widget.state.filters;
     final (lo, hi) = f.bounds;
     Widget box(String label, TextEditingController ctl, String hint) => Expanded(
-      child: Container(
-        height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: hc.card,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: hc.line),
-        ),
+      child: FieldBox(
         child: Row(
           spacing: 8,
           children: [
@@ -395,26 +384,22 @@ class _AmountRangeState extends State<AmountRange> {
               Text(l, style: T.s.merge(T.num).copyWith(color: hc.faint)),
           ],
         ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final (l, h, label) in [
-              ('0', '250', '${whole(0)}–250'),
-              ('250', '1000', '${whole(250)}–1,000'),
-              ('1000', '', '${whole(1000)}+'),
-            ])
-              HChip(
-                label,
-                kind: f.minText == l && f.maxText == h ? ChipKind.sel : ChipKind.plain,
-                onTap: () {
-                  _min.text = l;
-                  _max.text = h;
-                  _changed();
-                },
-              ),
-          ],
-        ),
+        ChipWrap([
+          for (final (l, h, label) in [
+            ('0', '250', '${whole(0)}–250'),
+            ('250', '1000', '${whole(250)}–1,000'),
+            ('1000', '', '${whole(1000)}+'),
+          ])
+            HChip(
+              label,
+              kind: f.minText == l && f.maxText == h ? ChipKind.sel : ChipKind.plain,
+              onTap: () {
+                _min.text = l;
+                _max.text = h;
+                _changed();
+              },
+            ),
+        ]),
       ],
     );
   }

@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:tracker/data/models/category.dart';
-import 'package:tracker/data/services/sms_parser.dart';
+import 'package:tracker/data/models/sms.dart';
 import 'package:tracker/routing/routes.dart';
 import 'package:tracker/ui/core/themes/theme.dart';
 import 'package:tracker/ui/core/ui/chips.dart';
@@ -13,7 +13,7 @@ import 'package:tracker/ui/core/ui/list.dart';
 import 'package:tracker/ui/core/ui/money.dart';
 import 'package:tracker/ui/core/ui/receipt.dart';
 import 'package:tracker/ui/onboarding/view_models/onboarding_cubit.dart';
-import 'package:tracker/ui/settings/widgets/data_actions.dart';
+import 'package:tracker/ui/shared/widgets/data_flows.dart';
 import 'package:tracker/utils/format.dart';
 
 /// A step: what scrolls, and the buttons under it.
@@ -371,23 +371,19 @@ StepView reminderStep(BuildContext context, OnboardingState s) {
           spacing: 12,
           children: [
             const Eyebrow('Pick a time'),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final p in OnboardingState.presets)
-                  HChip(
-                    hm12(p.hour, p.minute),
-                    kind: p == s.time ? ChipKind.tagSel : ChipKind.plain,
-                    onTap: () => cubit.setTime(p),
-                  ),
+            ChipWrap([
+              for (final p in OnboardingState.presets)
                 HChip(
-                  s.customTime ? 'Custom · ${s.timeLabel}' : 'Custom',
-                  kind: s.customTime ? ChipKind.tagSel : ChipKind.plain,
-                  onTap: pickTime,
+                  hm12(p.hour, p.minute),
+                  kind: p == s.time ? ChipKind.tagSel : ChipKind.plain,
+                  onTap: () => cubit.setTime(p),
                 ),
-              ],
-            ),
+              HChip(
+                s.customTime ? 'Custom · ${s.timeLabel}' : 'Custom',
+                kind: s.customTime ? ChipKind.tagSel : ChipKind.plain,
+                onTap: pickTime,
+              ),
+            ]),
           ],
         ),
         Semantics(
@@ -407,13 +403,13 @@ StepView reminderStep(BuildContext context, OnboardingState s) {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 8,
                   children: [
-                    seg(s.time.hourOfPeriod.toString().padLeft(2, '0'), 'Hour', on: true),
+                    seg(pad2(s.time.hourOfPeriod), 'Hour', on: true),
                     const SizedBox(
                       width: 16,
                       height: 72,
                       child: Center(child: Text(':', style: TextStyle(fontSize: 44))),
                     ),
-                    seg(s.time.minute.toString().padLeft(2, '0'), 'Minute'),
+                    seg(pad2(s.time.minute), 'Minute'),
                     Container(
                       width: 56,
                       height: 72,
@@ -478,7 +474,7 @@ StepView banksStep(BuildContext context, OnboardingState s) {
                 )
               : _heading(
                   context,
-                  'We found $banks bank${banks == 1 ? '' : 's'}',
+                  'We found ${plural(banks, 'bank')}',
                   "From payment SMS in the last 90 days. Switch off any you don't want tracked.",
                 ),
         ),

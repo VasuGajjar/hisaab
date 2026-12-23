@@ -3,9 +3,6 @@ import 'package:tracker/data/models/category.dart';
 import 'package:tracker/data/models/txn.dart';
 import 'package:tracker/utils/format.dart';
 
-/// Category filter keys for "no category yet" and "money in".
-const uncKey = '_unc', incKey = '_inc';
-
 enum AnalyseView { list, daily, monthly, pie, categories, accounts }
 
 enum DateFilter { month, week, today, lastMonth, year, custom }

@@ -6,7 +6,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:tracker/data/services/sms_parser.dart';
+import 'package:tracker/data/models/sms.dart';
 import 'package:tracker/utils/format.dart';
 
 class PlatformService {
@@ -99,13 +99,12 @@ class PlatformService {
   Future<void> done() => _ch.invokeMethod('done');
 }
 
-
 /// A week of a typical inbox up to [now]: HDFC and ICICI payments in three
 /// bank formats, an Amazon Pay echo, an own-account transfer, an IMPS SMS
 /// the parser can't fully read, and an OTP and a personal SMS to skip.
 List<Sms> sampleInbox(DateTime now) {
   DateTime d(int ago, int h, int m) => DateTime(now.year, now.month, now.day - ago, h, m);
-  String yy(DateTime t) => '${t.year % 100}'.padLeft(2, '0');
+  String yy(DateTime t) => pad2(t.year % 100);
   Sms hdfc(DateTime at, String body) => (sender: 'VM-HDFCBK', body: body, at: at);
   Sms icici(DateTime at, String body) => (sender: 'VK-ICICIB', body: body, at: at);
   Sms upi(DateTime at, String rs, String dir, String vpa, String ref) => hdfc(at,

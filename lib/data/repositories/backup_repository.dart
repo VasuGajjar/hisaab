@@ -12,6 +12,7 @@ import 'package:tracker/data/repositories/settings_repository.dart';
 import 'package:tracker/data/repositories/transaction_repository.dart';
 import 'package:tracker/data/services/ledger_database.dart';
 import 'package:tracker/data/services/platform_service.dart';
+import 'package:tracker/utils/format.dart';
 
 class BackupRepository extends Repository {
   BackupRepository(
@@ -40,8 +41,8 @@ class BackupRepository extends Repository {
       ['Date', 'Time', 'Payee', 'Amount', 'Direction', 'Status', 'Category', 'Note', 'Tags', 'Account', 'UPI ID', 'UPI Ref', 'Source'],
       for (final t in transactions.between(from, to).reversed)
         [
-          '${t.when.year}-${t.when.month.toString().padLeft(2, '0')}-${t.when.day.toString().padLeft(2, '0')}',
-          '${t.when.hour.toString().padLeft(2, '0')}:${t.when.minute.toString().padLeft(2, '0')}',
+          ymd(t.when),
+          hm24(t.when),
           t.name,
           (t.paise / 100).toStringAsFixed(2),
           t.inflow ? 'in' : 'out',

@@ -6,7 +6,7 @@ import 'package:tracker/ui/core/ui/controls.dart';
 import 'package:tracker/ui/core/ui/list.dart';
 import 'package:tracker/ui/core/ui/page.dart';
 import 'package:tracker/ui/settings/view_models/banks_cubit.dart';
-import 'package:tracker/ui/settings/widgets/data_actions.dart';
+import 'package:tracker/ui/shared/widgets/data_flows.dart';
 
 class BanksScreen extends StatelessWidget {
   const BanksScreen({super.key});

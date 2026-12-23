@@ -284,8 +284,6 @@ class EmptyState extends StatelessWidget {
   );
 }
 
-
-
 /// Rows on one card, a hairline between each.
 class CardGroup extends StatelessWidget {
   const CardGroup(this.rows, {super.key});

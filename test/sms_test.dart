@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tracker/data/models/sms.dart';
 import 'package:tracker/data/services/sms_parser.dart';
 
 void main() {

@@ -3,6 +3,7 @@
 // category pie, category bars, or spend by account.
 import 'dart:math' as math;
 
+import 'package:tracker/data/models/category.dart';
 import 'package:tracker/data/models/summary.dart';
 import 'package:tracker/data/models/txn.dart';
 import 'package:tracker/data/repositories/account_repository.dart';
@@ -123,6 +124,9 @@ class AnalyseCubit extends LedgerCubit<AnalyseState> {
   void setBounds(String min, String max) => _set(_f.copyWith(minText: min, maxText: max));
 
   void clearAmount() => _set(_f.copyWith(amount: AmountFilter.any, minText: '', maxText: ''));
+
+  /// Your categories in your order, for the Category sheet.
+  List<Cat> get categories => cats;
 
   /// Every tag in use, for the Tags sheet.
   List<String> get tagsInUse => _transactions.tagsInUse;
