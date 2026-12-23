@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker/format.dart';
+import 'package:tracker/utils/format.dart';
 
 void main() {
   test('en_IN grouping', () {
@@ -35,6 +35,25 @@ void main() {
     expect(time12(DateTime(2026, 11, 8, 0, 5)), '12:05 am');
     expect(dowDayMon(t), 'Sun 08 Nov');
     expect(smsDate(t), '08-11-26');
+    expect(ymd(t), '2026-11-08');
+    expect(ymd(DateTime(2026, 1, 5)), '2026-01-05');
+    expect(hm24(t), '13:42');
+    expect(hm24(DateTime(2026, 11, 8, 0, 5)), '00:05');
+  });
+
+  test('padding and plurals', () {
+    expect(
+      [
+        for (final n in [0, 7, 10, 59]) pad2(n),
+      ],
+      ['00', '07', '10', '59'],
+    );
+    expect(
+      [
+        for (final n in [0, 1, 2]) plural(n, 'payment'),
+      ],
+      ['0 payments', '1 payment', '2 payments'],
+    );
   });
 
   test('typed amounts', () {

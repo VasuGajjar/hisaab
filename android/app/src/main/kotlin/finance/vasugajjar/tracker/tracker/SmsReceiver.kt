@@ -23,7 +23,7 @@ object Capture {
     /**
      * Mentions an amount: "Rs.450", "INR 450", "₹450", "debited by 450". A cheap
      * first pass so personal texts don't start Dart; the app decides which are
-     * bank payments (sms.dart: bankOf, parseSms).
+     * bank payments (sms_parser.dart: bankOf, parseSms).
      */
     private val money = Regex("(?i)(rs\\.?|inr|₹)\\s*\\d|(debited|credited)\\s+(by|for|with)\\s+\\d")
 

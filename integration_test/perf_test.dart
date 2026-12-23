@@ -8,12 +8,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:tracker/capture.dart';
-import 'package:tracker/screens/home.dart';
-import 'package:tracker/sms.dart';
-import 'package:tracker/store.dart';
-import 'package:tracker/theme.dart';
-import 'package:tracker/widgets.dart';
+import 'package:tracker/data/services/platform_service.dart';
+import 'package:tracker/routing/routes.dart';
+import 'package:tracker/data/services/sms_parser.dart';
+import 'package:tracker/config/dependencies.dart';
+import 'package:tracker/ui/core/themes/theme.dart';
+import 'package:tracker/ui/core/ui/txn_list.dart';
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized()
@@ -21,15 +21,15 @@ void main() {
 
   testWidgets('open pages, scroll home', (tester) async {
     final now = DateTime(2026, 11, 8, 14), inbox = sampleInbox(now);
-    final s = Store.memory(clock: () => now)
-      ..finishOnboarding(sms: true, since: DateTime(2026, 11), found: scanInbox(inbox), inbox: inbox);
+    final s = Ledger.memory(clock: () => now)
+      ..capture.finishOnboarding(sms: true, since: DateTime(2026, 11), found: scanInbox(inbox), inbox: inbox);
     await tester.pumpWidget(
-      StoreScope(
-        store: s,
+      provideLedger(
+        s,
         child: MaterialApp(
           theme: hisaabTheme(Brightness.light),
           darkTheme: hisaabTheme(Brightness.dark),
-          home: const HomeScreen(),
+          home: Routes.dashboard(),
         ),
       ),
     );

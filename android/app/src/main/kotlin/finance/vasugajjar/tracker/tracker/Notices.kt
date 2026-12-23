@@ -11,9 +11,10 @@ import android.graphics.drawable.Icon
 import android.os.Build
 
 /**
- * Capture notifications: one per payment, worded by Store.captureNotice() in
- * Dart. Category buttons go to [CaptureActionReceiver] (no UI); Add details
- * and a tap on the body open the app on that payment.
+ * Capture notifications: one per payment, worded by
+ * CaptureRepository.captureNotice() in Dart. Category buttons go to
+ * [CaptureActionReceiver] (no UI); Add details and a tap on the body open the
+ * app on that payment.
  */
 object Notices {
     const val GROUP = "captures"

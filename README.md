@@ -8,7 +8,7 @@ Built with Flutter. Android only.
 
 ## Features
 
-- **Capture from bank SMS.** 20 Indian banks are built in (HDFC, ICICI, SBI, Axis, Kotak and others; see `builtInBanks` in [lib/sms.dart](lib/sms.dart)). You can add more in Settings. Amazon Pay SMS are read only to spot duplicates.
+- **Capture from bank SMS.** 20 Indian banks are built in (HDFC, ICICI, SBI, Axis, Kotak and others; see `builtInBanks` in [lib/data/services/sms_parser.dart](lib/data/services/sms_parser.dart)). You can add more in Settings. Amazon Pay SMS are read only to spot duplicates.
 - **Inbox import.** During onboarding you can import this month's payments from the inbox.
 - **One-tap filing.** Each capture notification has category buttons. Hisaab remembers the category you pick for a payee, so the next payment to them is filed with no taps.
 - **Ledger rules.** Duplicates, refunds and transfers between your own accounts are detected and left out of spend totals. A payment can be split across categories, and categories can be edited.
@@ -41,7 +41,7 @@ flutter test        # logic, plus every screen at 360×800 in light and dark
 flutter run         # on an Android device or emulator
 ```
 
-When the app isn't running on Android (tests, desktop debug runs), a sample inbox in [lib/capture.dart](lib/capture.dart) stands in for the phone's SMS.
+When the app isn't running on Android (tests, desktop debug runs), a sample inbox in [lib/data/services/platform_service.dart](lib/data/services/platform_service.dart) stands in for the phone's SMS.
 
 > [!WARNING]
 > `integration_test/perf_test.dart` measures frame timings on a real device. When `flutter drive` finishes, it **uninstalls the app, which deletes the ledger**. Back up first (Settings › Back up to a file) or use a device that doesn't have your data.
@@ -55,13 +55,15 @@ Release builds are signed with the debug key (see [android/app/build.gradle.kts]
 | Path | Contents |
 |---|---|
 | [lib/main.dart](lib/main.dart) | App entry, plus the headless entry points that Android starts in the background (`captureMain`, `reminderMain`, `actionMain`) |
-| [lib/sms.dart](lib/sms.dart) | Pure-Dart bank SMS parser: bank matching, amount, direction, accounts, UPI ID, reference, payee name |
-| [lib/capture.dart](lib/capture.dart) | The `hisaab/capture` platform channel: permissions, inbox, live SMS, notifications, file save and open. Also holds the sample inbox. |
-| [lib/store.dart](lib/store.dart) | SQLite schema and migrations, and the ledger rules: filing, payee rules, duplicates, refunds, own-account transfers, totals, CSV, backup |
-| [lib/data.dart](lib/data.dart) | Categories and the transaction model |
-| [lib/format.dart](lib/format.dart) | en_IN number grouping (₹1,25,000), dates, typed amounts |
-| [lib/theme.dart](lib/theme.dart), [lib/widgets.dart](lib/widgets.dart) | Design tokens, light and dark themes, and shared components (rows, chips, tabs, sheets, SMS cards, charts) |
-| [lib/screens/](lib/screens/) | Onboarding, Home, Analyse, Settings, and the Entry screen (capture, edit, add, review queue) |
+| [lib/config/dependencies.dart](lib/config/dependencies.dart) | `Ledger`: the database, the repositories over it and the Android side, wired together and provided above the app |
+| [lib/routing/routes.dart](lib/routing/routes.dart) | Which cubit each page gets, and how pages are pushed |
+| [lib/data/models/](lib/data/models/) | Payments, categories, accounts, SMS and the month's summary |
+| [lib/data/services/](lib/data/services/) | `ledger_database.dart` (SQLite schema, migrations, change stream), `platform_service.dart` (the `hisaab/capture` platform channel, and the sample inbox) and `sms_parser.dart` (pure-Dart bank SMS parser: bank, amount, direction, accounts, UPI ID, reference, payee) |
+| [lib/data/repositories/](lib/data/repositories/) | The ledger rules: filing, payee rules, duplicates, refunds, own-account transfers, SMS capture, settings, CSV and backup |
+| [lib/ui/](lib/ui/) | A folder per feature (`onboarding`, `dashboard`, `analyse`, `entry`, `settings`), each with its cubits in `view_models` and its screens in `widgets` |
+| [lib/ui/shared/](lib/ui/shared/) | What two features use: the category editor and picker, importing a backup, adding a bank. A feature imports `core` and `shared`, never another feature. |
+| [lib/ui/core/](lib/ui/core/) | Design tokens, light and dark themes, and shared components (rows, chips, tabs, sheets, SMS cards, charts) |
+| [lib/utils/](lib/utils/) | en_IN number grouping (₹1,25,000), currencies, dates, typed amounts; and `LedgerCubit`, the base of cubits that reload when the ledger changes |
 | [android/app/src/main/kotlin/](android/app/src/main/kotlin/) | `MainActivity` (channel), `SmsReceiver`, `Notices` (capture notifications), `Reminder` (daily check-in) |
 | [test/](test/) | Unit and widget tests |
 
@@ -69,7 +71,7 @@ Release builds are signed with the debug key (see [android/app/build.gradle.kts]
 
 Issues and pull requests are welcome. Before you open a PR, make sure `flutter analyze` and `flutter test` both pass.
 
-To add a bank or a new SMS format, add an entry to `builtInBanks` in [lib/sms.dart](lib/sms.dart), and add a parsing test in [test/sms_test.dart](test/sms_test.dart). **Anonymise every SMS you paste:** replace account digits, UPI IDs, names, reference numbers and balances.
+To add a bank or a new SMS format, add an entry to `builtInBanks` in [lib/data/services/sms_parser.dart](lib/data/services/sms_parser.dart), and add a parsing test in [test/sms_test.dart](test/sms_test.dart). **Anonymise every SMS you paste:** replace account digits, UPI IDs, names, reference numbers and balances.
 
 To report a security problem, use GitHub's private vulnerability reporting (**Security › Report a vulnerability**). Don't open a public issue for it.
 

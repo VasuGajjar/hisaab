@@ -1,5 +1,5 @@
 // A demo ledger for presentations: four months of a believable Bengaluru
-// spender, fed through the real capture path (bank SMS -> Store.ingest) and
+// spender, fed through the real capture path (bank SMS -> Ledger.ingest) and
 // filed the way a user would, then saved as a Hisaab backup file.
 //
 //   flutter test tool/demo_db.dart     ->  build/hisaab-demo.db
@@ -11,10 +11,13 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker/data.dart';
-import 'package:tracker/format.dart';
-import 'package:tracker/sms.dart';
-import 'package:tracker/store.dart';
+import 'package:tracker/data/models/category.dart';
+import 'package:tracker/data/models/sms.dart';
+import 'package:tracker/data/models/summary.dart';
+import 'package:tracker/data/models/txn.dart';
+import 'package:tracker/utils/format.dart';
+import 'package:tracker/data/services/sms_parser.dart';
+import 'package:tracker/config/dependencies.dart';
 
 const out = 'build/hisaab-demo.db';
 
@@ -205,8 +208,8 @@ void main() {
 
     // ---- Feed it through the app's own rules -------------------------------
     final dir = Directory.systemTemp.createTempSync('hisaab-demo');
-    final s = Store.open('${dir.path}/demo.db');
-    s.finishOnboarding(sms: true, since: start, found: scanInbox([...inbox, ...live]), inbox: inbox);
+    final s = Ledger.open('${dir.path}/demo.db');
+    s.capture.finishOnboarding(sms: true, since: start, found: scanInbox([...inbox, ...live]), inbox: inbox);
 
     int? idOf(String ref) =>
         s.db.select("SELECT id FROM txns WHERE ref = ? AND status <> 'dup' ORDER BY id", [ref]).firstOrNull?['id'] as int?;
@@ -219,22 +222,22 @@ void main() {
           if (idOf(ref) case final id?) (id, d),
       ]..sort((a, b) => a.$1 - b.$1);
       for (final (id, d) in rows) {
-        final t = s.txn(id)!;
-        if (t.status == TxnStatus.needs && d.cat != null) s.file(id, d.cat!, remember: d.rule);
-        if (d.split != null) s.split(id, d.split!);
-        if (d.note.isNotEmpty || d.tags.isNotEmpty || d.reimb) s.saveDetails(id, note: d.note, tags: d.tags, reimb: d.reimb);
+        final t = s.transactions.txn(id)!;
+        if (t.status == TxnStatus.needs && d.cat != null) s.transactions.file(id, d.cat!, remember: d.rule);
+        if (d.split != null) s.transactions.split(id, d.split!);
+        if (d.note.isNotEmpty || d.tags.isNotEmpty || d.reimb) s.transactions.saveDetails(id, note: d.note, tags: d.tags, reimb: d.reimb);
         if (d.credit == 'refund') {
-          if (s.refundMatch(t) case final paid?) s.linkRefund(id, paid.id);
+          if (s.transactions.refundMatch(t) case final paid?) s.transactions.linkRefund(id, paid.id);
         } else if (d.credit != null) {
-          s.explainCredit(id, d.credit!);
+          s.transactions.explainCredit(id, d.credit!);
         }
       }
     }
 
     apply();
     for (final c in cash) {
-      final id = s.addManual(paise: c.paise, cats: [c.cat], at: c.at, payee: c.payee, note: c.note);
-      if (onTrip(c.at)) s.saveDetails(id, tags: {'goa-trip'});
+      final id = s.transactions.addManual(paise: c.paise, cats: [c.cat], at: c.at, payee: c.payee, note: c.note);
+      if (onTrip(c.at)) s.transactions.saveDetails(id, tags: {'goa-trip'});
     }
 
     // Tidy-ups a user would have made.
@@ -246,31 +249,31 @@ void main() {
       ('bmrcl.recharge@hdfcbank', 'Namma Metro'),
     ]) {
       final id = s.db.select('SELECT id FROM txns WHERE vpa = ? LIMIT 1', [vpa]).firstOrNull?['id'] as int?;
-      if (id != null) s.rename(id, name);
+      if (id != null) s.transactions.rename(id, name);
     }
-    for (final a in s.allAccounts) {
-      s.setAlias(a.id, a.bank == 'HDFC' ? 'Salary' : 'Savings');
+    for (final a in s.accounts.all) {
+      s.accounts.setAlias(a.id, a.bank == 'HDFC' ? 'Salary' : 'Savings');
     }
 
     // Live capture from here on: known payees file themselves.
-    s.autoFile = true;
-    s.catchUp(live);
+    s.settings.autoFile = true;
+    s.capture.fileInbox(live);
     apply();
 
-    s.purgeRaw(); // raw SMS older than 30 days go, as on a phone
+    s.settings.purgeRaw(); // raw SMS older than 30 days go, as on a phone
     final f = File(out)..parent.createSync(recursive: true);
     if (f.existsSync()) f.deleteSync(); // VACUUM INTO won't overwrite
-    s.backupTo(out);
+    s.backup.backupTo(out);
 
-    final c = s.counts, q = s.queue();
-    final month = Summary(s.between(DateTime(now.year, now.month), now), s.txn);
+    final c = s.transactions.counts, q = s.transactions.queue();
+    final month = Summary(s.transactions.between(DateTime(now.year, now.month), now), s.transactions.txn);
     // ignore: avoid_print
-    print('Wrote $out: ${c.txns} payments, ${c.payees} payees, ${s.ruleCount} rules, ${q.length} in queue '
+    print('Wrote $out: ${c.txns} payments, ${c.payees} payees, ${s.categories.ruleCount} rules, ${q.length} in queue '
         '(${q.map((t) => t.status.name).join(', ')}). This month: ${rupees(month.spent)} spent.');
     expect(q.map((t) => t.status).toSet(), containsAll([TxnStatus.needs, TxnStatus.dup, TxnStatus.unread]));
-    final fresh = Store.open('${dir.path}/fresh.db'); // the Import backup path
-    await fresh.restoreFrom(out);
-    expect(fresh.counts, c);
+    final fresh = Ledger.open('${dir.path}/fresh.db'); // the Import backup path
+    await fresh.backup.restoreFrom(out);
+    expect(fresh.transactions.counts, c);
     fresh.dispose();
     s.dispose();
     dir.deleteSync(recursive: true);

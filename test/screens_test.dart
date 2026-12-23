@@ -6,18 +6,21 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tracker/data.dart';
-import 'package:tracker/capture.dart';
-import 'package:tracker/format.dart';
-import 'package:tracker/screens/analyse.dart';
-import 'package:tracker/screens/entry.dart';
-import 'package:tracker/screens/home.dart';
-import 'package:tracker/screens/onboarding.dart';
-import 'package:tracker/screens/settings.dart';
-import 'package:tracker/sms.dart';
-import 'package:tracker/store.dart';
-import 'package:tracker/theme.dart';
-import 'package:tracker/widgets.dart';
+import 'package:tracker/data/models/category.dart';
+import 'package:tracker/data/models/sms.dart';
+import 'package:tracker/data/models/summary.dart';
+import 'package:tracker/data/models/txn.dart';
+import 'package:tracker/data/services/platform_service.dart';
+import 'package:tracker/utils/format.dart';
+import 'package:tracker/ui/analyse/view_models/analyse_filters.dart';
+import 'package:tracker/ui/entry/view_models/entry_cubit.dart';
+import 'package:tracker/routing/routes.dart';
+import 'package:tracker/data/services/sms_parser.dart';
+import 'package:tracker/config/dependencies.dart';
+import 'package:tracker/ui/core/themes/theme.dart';
+import 'package:tracker/ui/core/ui/controls.dart';
+import 'package:tracker/ui/core/ui/text_input.dart';
+import 'package:tracker/ui/core/ui/txn_list.dart';
 
 Future<void> _font(String family, List<String> files) async {
   final loader = FontLoader(family);
@@ -30,20 +33,20 @@ Future<void> _font(String family, List<String> files) async {
 final now = DateTime(2026, 11, 8, 14);
 
 /// Onboarded from the sample inbox; [since] null = SMS access refused.
-Store store({DateTime? since}) {
+Ledger store({DateTime? since}) {
   final inbox = since == null ? <Sms>[] : sampleInbox(now);
-  return Store.memory(clock: () => now)
-    ..finishOnboarding(sms: since != null, since: since ?? now, found: scanInbox(inbox), inbox: inbox);
+  return Ledger.memory(clock: () => now)
+    ..capture.finishOnboarding(sms: since != null, since: since ?? now, found: scanInbox(inbox), inbox: inbox);
 }
 
-Store imported() => store(since: DateTime(2026, 11));
+Ledger imported() => store(since: DateTime(2026, 11));
 
-Txn named(Store s, String name, [TxnStatus? status]) => s
+Txn named(Ledger s, String name, [TxnStatus? status]) => s.transactions
     .between(DateTime(2026), DateTime(2027))
     .firstWhere((t) => t.name == name && (status == null || t.status == status));
 
 /// The Entry screen for one payment.
-Widget entry(EntryMode mode, [Txn? t]) => EntrySheet(mode, t: t);
+Widget entry(EntryMode mode, [Txn? t]) => Routes.entry(mode, t);
 
 /// A button that runs [open], for flows that pop with a message.
 Widget opener(void Function(BuildContext) open) => Scaffold(
@@ -58,20 +61,20 @@ void main() {
     await _font('IBMPlexMono', ['IBMPlexMono-Regular.ttf', 'IBMPlexMono-Medium.ttf']);
   });
 
-  final screens = <String, (Store, Widget) Function()>{
-    'home': () => (imported(), const HomeScreen()),
-    'home empty': () => (store(since: now), const HomeScreen()),
-    'home sms off': () => (store(), const HomeScreen()),
+  final screens = <String, (Ledger, Widget) Function()>{
+    'home': () => (imported(), Routes.dashboard()),
+    'home empty': () => (store(since: now), Routes.dashboard()),
+    'home sms off': () => (store(), Routes.dashboard()),
     'home sms off, with history': () {
       final s = imported();
-      s.smsOff();
-      return (s, const HomeScreen());
+      s.settings.smsOff();
+      return (s, Routes.dashboard());
     },
-    for (final v in AnalyseView.values) 'analyse: ${v.name}': () => (imported(), AnalyseScreen(view: v)),
-    'analyse: no category yet': () => (imported(), const AnalyseScreen(cats: {uncKey})),
-    'analyse: empty ledger': () => (store(), const AnalyseScreen(view: AnalyseView.daily)),
-    'settings': () => (imported(), const SettingsScreen()),
-    'entry: queue': () => (imported(), entry(EntryMode.queue)),
+    for (final v in AnalyseView.values) 'analyse: ${v.name}': () => (imported(), Routes.analyse(view: v)),
+    'analyse: no category yet': () => (imported(), Routes.analyse(cats: {uncKey})),
+    'analyse: empty ledger': () => (store(), Routes.analyse(view: AnalyseView.daily)),
+    'settings': () => (imported(), Routes.settings()),
+    'entry: queue': () => (imported(), Routes.review()),
     'entry: manual': () => (imported(), entry(EntryMode.manual)),
     'entry: gaps': () {
       final s = imported();
@@ -83,12 +86,12 @@ void main() {
     },
     'entry: edit': () {
       final s = imported();
-      s.file(named(s, 'Uber India').id, trans, tags: {'office'});
+      s.transactions.file(named(s, 'Uber India').id, trans, tags: {'office'});
       return (s, entry(EntryMode.edit, named(s, 'Uber India')));
     },
     'entry: edit, typed in': () {
       final s = imported();
-      s.addManual(paise: 24000, cats: [food], at: now, payee: 'Canteen');
+      s.transactions.addManual(paise: 24000, cats: [food], at: now, payee: 'Canteen');
       return (s, entry(EntryMode.edit, named(s, 'Canteen')));
     },
     'entry: duplicate': () {
@@ -97,46 +100,46 @@ void main() {
     },
     'entry: money in, refund': () {
       final s = imported();
-      s.file(named(s, 'Myntra', TxnStatus.needs).id, shop);
+      s.transactions.file(named(s, 'Myntra', TxnStatus.needs).id, shop);
       return (s, entry(EntryMode.credit, named(s, 'Myntra', TxnStatus.credit)));
     },
     'entry: edit, split': () {
       final s = imported();
-      s.split(named(s, 'BigBasket').id, [(groc, 100000), (home, 32640)]);
+      s.transactions.split(named(s, 'BigBasket').id, [(groc, 100000), (home, 32640)]);
       return (s, entry(EntryMode.edit, named(s, 'BigBasket')));
     },
-    'settings: banks & formats': () => (imported(), const BanksScreen()),
-    'settings: about & privacy': () => (imported(), const AboutScreen()),
-    'settings: categories': () => (imported(), const CategoriesScreen()),
+    'settings: banks & formats': () => (imported(), Routes.banks()),
+    'settings: about & privacy': () => (imported(), Routes.about()),
+    'settings: categories': () => (imported(), Routes.categories()),
     'settings: tags': () {
       final s = imported();
-      s.file(named(s, 'Chai Point').id, food, tags: {'office', 'chai'});
-      return (s, const TagsScreen());
+      s.transactions.file(named(s, 'Chai Point').id, food, tags: {'office', 'chai'});
+      return (s, Routes.tags());
     },
-    'settings: tags, none': () => (imported(), const TagsScreen()),
+    'settings: tags, none': () => (imported(), Routes.tags()),
     'settings: rules': () {
       final s = imported();
-      s.file(named(s, 'Chai Point').id, food);
-      return (s, const RulesScreen());
+      s.transactions.file(named(s, 'Chai Point').id, food);
+      return (s, Routes.rules());
     },
-    'settings: rules, none': () => (imported(), const RulesScreen()),
+    'settings: rules, none': () => (imported(), Routes.rules()),
     'settings: own accounts': () {
       final s = imported();
-      s.setOwnPayee(s.payees(own: false).firstWhere((p) => p.name == 'Asha K').id, true);
-      s.setAlias(s.allAccounts.first.id, 'Salary');
-      return (s, const OwnAccountsScreen());
+      s.accounts.setOwnPayee(s.accounts.payees(own: false).firstWhere((p) => p.name == 'Asha K').id, true);
+      s.accounts.setAlias(s.accounts.all.first.id, 'Salary');
+      return (s, Routes.accounts());
     },
   };
 
   test('summary: refunds netted, transfers and money in kept apart', () {
     final s = imported();
     final order = named(s, 'Myntra', TxnStatus.needs).id;
-    s.file(order, shop);
-    s.linkRefund(named(s, 'Myntra', TxnStatus.credit).id, order);
-    s.split(named(s, 'BigBasket').id, [(groc, 100000), (home, 32640)]);
-    s.file(named(s, 'Uber India').id, trans);
+    s.transactions.file(order, shop);
+    s.transactions.linkRefund(named(s, 'Myntra', TxnStatus.credit).id, order);
+    s.transactions.split(named(s, 'BigBasket').id, [(groc, 100000), (home, 32640)]);
+    s.transactions.file(named(s, 'Uber India').id, trans);
     final m = DateTime(2026, 11), end = DateTime(2026, 12);
-    final sum = Summary(s.between(m, end), s.txn);
+    final sum = Summary(s.transactions.between(m, end), s.transactions.txn);
     // 9 spends, ₹4,824.40, less the ₹1,499 Myntra refund.
     expect(
       (sum.spent, sum.payments, sum.inflow, sum.own, sum.refunds, sum.unc?.paise),
@@ -144,50 +147,50 @@ void main() {
     );
     expect(sum.byCat.any((b) => b.cat == shop), isFalse); // refunded in full
     // One category: the whole of each payment under it.
-    final g = Summary(s.between(m, end), s.txn, only: home);
+    final g = Summary(s.transactions.between(m, end), s.transactions.txn, only: home);
     expect((g.spent, g.payments, g.inflow), (132640, 1, 0));
   });
 
   test('a named account labels its payments, bank first', () {
-    final s = imported(), a = s.allAccounts.first, plain = '${a.bank} ••${a.last4}';
-    s.setAlias(a.id, ' Salary ');
-    expect(s.accounts.first, '$plain · Salary');
-    expect(s.between(DateTime(2026), DateTime(2027)).where((t) => t.acct == '$plain · Salary'), isNotEmpty);
-    s.addAccount('SBI', '1234', 'Joint');
-    s.addAccount('SBI', '1234'); // re-adding without a name keeps it
-    expect(s.accounts.last, 'SBI ••1234 · Joint');
-    s.setAlias(a.id, '');
-    expect(s.accounts.first, plain);
+    final s = imported(), a = s.accounts.all.first, plain = '${a.bank} ••${a.last4}';
+    s.accounts.setAlias(a.id, ' Salary ');
+    expect(s.accounts.labels.first, '$plain · Salary');
+    expect(s.transactions.between(DateTime(2026), DateTime(2027)).where((t) => t.acct == '$plain · Salary'), isNotEmpty);
+    s.accounts.addAccount('SBI', '1234', 'Joint');
+    s.accounts.addAccount('SBI', '1234'); // re-adding without a name keeps it
+    expect(s.accounts.labels.last, 'SBI ••1234 · Joint');
+    s.accounts.setAlias(a.id, '');
+    expect(s.accounts.labels.first, plain);
   });
 
   test('a payment under several categories counts in full in each', () {
     final s = store();
-    s.addManual(paise: 10000, cats: [home, groc], at: DateTime(2026, 11, 2));
-    s.addManual(paise: 20000, cats: [home, bills], at: DateTime(2026, 11, 3));
+    s.transactions.addManual(paise: 10000, cats: [home, groc], at: DateTime(2026, 11, 2));
+    s.transactions.addManual(paise: 20000, cats: [home, bills], at: DateTime(2026, 11, 3));
     final m = DateTime(2026, 11), end = DateTime(2026, 12);
-    final sum = Summary(s.between(m, end), s.txn);
+    final sum = Summary(s.transactions.between(m, end), s.transactions.txn);
     expect([for (final b in sum.byCat) (b.cat, b.paise)], [(home, 30000), (bills, 20000), (groc, 10000)]);
     expect((sum.spent, sum.payments), (30000, 2));
-    expect(Summary(s.between(m, end), s.txn, only: home).spent, 30000);
+    expect(Summary(s.transactions.between(m, end), s.transactions.txn, only: home).spent, 30000);
   });
 
   test('typed-in money in is income, named after its kind', () {
     final s = store();
-    s.addManual(paise: 5000000, income: ('income', 'Salary'), at: DateTime(2026, 11, 1, 9));
-    final t = s.between(DateTime(2026), DateTime(2027)).single;
+    s.transactions.addManual(paise: 5000000, income: ('income', 'Salary'), at: DateTime(2026, 11, 1, 9));
+    final t = s.transactions.between(DateTime(2026), DateTime(2027)).single;
     expect((t.name, t.status, t.inflow, t.creditKind, t.cat), ('Salary', TxnStatus.credit, true, 'income', null));
-    expect(Summary([t], s.txn).inflow, 5000000);
+    expect(Summary([t], s.transactions.txn).inflow, 5000000);
   });
 
   test('tags rename and delete across payments', () {
     final s = imported();
-    s.file(named(s, 'Chai Point').id, food, tags: {'office', 'chai'});
-    s.file(named(s, 'Uber India').id, trans, tags: {'office'});
-    expect(s.tagCounts, [('office', 2), ('chai', 1)]);
-    s.renameTag('chai', 'Office'); // into one it has already: they merge
-    expect(s.tagCounts, [('office', 2)]);
-    s.deleteTag('office');
-    expect(s.tagCounts, isEmpty);
+    s.transactions.file(named(s, 'Chai Point').id, food, tags: {'office', 'chai'});
+    s.transactions.file(named(s, 'Uber India').id, trans, tags: {'office'});
+    expect(s.transactions.tagCounts, [('office', 2), ('chai', 1)]);
+    s.transactions.renameTag('chai', 'Office'); // into one it has already: they merge
+    expect(s.transactions.tagCounts, [('office', 2)]);
+    s.transactions.deleteTag('office');
+    expect(s.transactions.tagCounts, isEmpty);
   });
 
   testWidgets('seg: selected thumb sits 3 dp inside the track on every side', (tester) async {
@@ -207,14 +210,14 @@ void main() {
   });
 
   for (final b in Brightness.values) {
-    Future<Store> pump(WidgetTester tester, (Store, Widget) sw) async {
+    Future<Ledger> pump(WidgetTester tester, (Ledger, Widget) sw) async {
       final (s, w) = sw;
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        StoreScope(
-          store: s,
+        provideLedger(
+          s,
           child: MaterialApp(theme: hisaabTheme(b), home: w),
         ),
       );
@@ -241,8 +244,8 @@ void main() {
 
     testWidgets('home: the categories tab opens Analyse on a category (${b.name})', (tester) async {
       final s = imported();
-      s.file(named(s, 'BigBasket').id, groc);
-      await pump(tester, (s, const HomeScreen()));
+      s.transactions.file(named(s, 'BigBasket').id, groc);
+      await pump(tester, (s, Routes.dashboard()));
       expect(find.text('Today'), findsOneWidget);
       await tester.tap(find.text('Categories'));
       await tester.pumpAndSettle();
@@ -261,7 +264,7 @@ void main() {
     });
 
     testWidgets('home: a sideways fling switches tabs (${b.name})', (tester) async {
-      await pump(tester, (imported(), const HomeScreen()));
+      await pump(tester, (imported(), Routes.dashboard()));
       await tester.fling(find.text('Today'), const Offset(-300, 0), 1000);
       await tester.pumpAndSettle();
       expect(find.text('No category yet'), findsOneWidget);
@@ -271,7 +274,7 @@ void main() {
     });
 
     testWidgets('analyse: filters narrow, clear, and pick a custom range (${b.name})', (tester) async {
-      await pump(tester, (imported(), const AnalyseScreen()));
+      await pump(tester, (imported(), Routes.analyse()));
       Future<void> filter(String chip, String option) async {
         await tap(tester, find.text(chip, skipOffstage: false));
         await tester.tap(find.text(option).last);
@@ -311,8 +314,8 @@ void main() {
 
     testWidgets('analyse: tag filter keeps only tagged payments (${b.name})', (tester) async {
       final s = imported();
-      s.file(named(s, 'Chai Point').id, food, tags: {'office'});
-      await pump(tester, (s, const AnalyseScreen()));
+      s.transactions.file(named(s, 'Chai Point').id, food, tags: {'office'});
+      await pump(tester, (s, Routes.analyse()));
       await tester.tap(find.text('Tags'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('#office'));
@@ -325,7 +328,7 @@ void main() {
     });
 
     testWidgets('analyse: every view draws with filters on (${b.name})', (tester) async {
-      await pump(tester, (imported(), const AnalyseScreen()));
+      await pump(tester, (imported(), Routes.analyse()));
       for (final v in ['Daily', 'Monthly', 'Pie', 'Categories', 'Accounts', 'List']) {
         await tap(tester, find.text(v, skipOffstage: false));
       }
@@ -339,7 +342,7 @@ void main() {
     });
 
     testWidgets('onboarding, all steps, importing the month (${b.name})', (tester) async {
-      final s = await pump(tester, (Store.memory(clock: () => now), const OnboardingScreen()));
+      final s = await pump(tester, (Ledger.memory(clock: () => now), Routes.onboarding()));
       for (final next in ['Get started', 'Allow SMS access', 'Allow notifications', 'Remind me at 9:30 pm']) {
         await tester.tap(find.text(next));
         await tester.pumpAndSettle();
@@ -348,7 +351,7 @@ void main() {
       await tester.tap(find.text('1 Nov · 14 payments'));
       await tester.tap(find.text('Finish setup'));
       await tester.pumpAndSettle();
-      expect(s.queue().length, 11);
+      expect(s.transactions.queue().length, 11);
       expect(find.textContaining('11 need details'), findsOneWidget);
     });
 
@@ -359,11 +362,11 @@ void main() {
       expect(find.text('1 of 11'), findsOneWidget);
       await tester.tap(find.text('Food').first); // Swiggy, today: a category tap files and moves on
       await tester.pumpAndSettle();
-      expect(s.queue().length, 8); // Swiggy remembered: its other two went with it
+      expect(s.transactions.queue().length, 8); // Swiggy remembered: its other two went with it
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(find.text('1 of 11'), findsOneWidget);
-      expect(s.queue().length, 11);
+      expect(s.transactions.queue().length, 11);
 
       for (var i = 0; i < 20 && find.text('All caught up').evaluate().isEmpty; i++) {
         if (find.text('Merge into one').evaluate().isNotEmpty) {
@@ -376,8 +379,8 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(find.text('All caught up'), findsOneWidget);
-      expect(s.queue().length, 1); // the skipped IMPS SMS
-      expect(Summary(s.between(DateTime(2026, 11), DateTime(2026, 12)), s.txn).byCat.single.cat, food);
+      expect(s.transactions.queue().length, 1); // the skipped IMPS SMS
+      expect(Summary(s.transactions.between(DateTime(2026, 11), DateTime(2026, 12)), s.transactions.txn).byCat.single.cat, food);
       await tester.tap(find.text('Done').last);
       await tester.pumpAndSettle();
       expect(find.text('open'), findsOneWidget);
@@ -386,7 +389,7 @@ void main() {
     testWidgets('fill in the gaps, then money in (${b.name})', (tester) async {
       final s = imported();
       final imps = named(s, 'Payee not found').id, myntra = named(s, 'Myntra', TxnStatus.credit).id;
-      await pump(tester, (s, opener((c) => openTxn(c, s.txn(imps)!))));
+      await pump(tester, (s, opener((c) => openTxn(c, s.transactions.txn(imps)!))));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('Add who it was'), findsOneWidget);
@@ -396,27 +399,27 @@ void main() {
       await tap(tester, find.text('Home'));
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      expect((s.txn(imps)!.name, s.txn(imps)!.status, s.txn(imps)!.cat), ('Ravi K', TxnStatus.filed, home));
+      expect((s.transactions.txn(imps)!.name, s.transactions.txn(imps)!.status, s.transactions.txn(imps)!.cat), ('Ravi K', TxnStatus.filed, home));
 
-      await pump(tester, (s, opener((c) => openTxn(c, s.txn(myntra)!))));
+      await pump(tester, (s, opener((c) => openTxn(c, s.transactions.txn(myntra)!))));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       await tap(tester, find.text('Income'));
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      expect(s.txn(myntra)!.creditKind, 'income');
+      expect(s.transactions.txn(myntra)!.creditKind, 'income');
       expect(find.text('Saved as income'), findsOneWidget);
     });
 
     testWidgets('settings: every row opens, toggles save (${b.name})', (tester) async {
-      final s = await pump(tester, (imported(), const SettingsScreen()));
+      final s = await pump(tester, (imported(), Routes.settings()));
       await tester.tap(find.text('Daily reminder'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel')); // the time picker
       await tester.pumpAndSettle();
       await tester.tap(find.byType(HSwitch).first);
       await tester.pumpAndSettle();
-      expect(s.reminderOn, isFalse);
+      expect(s.settings.reminderOn, isFalse);
       for (final row in [
         'Categories',
         'Tags',
@@ -432,12 +435,12 @@ void main() {
         await tester.pumpAndSettle();
       }
       await tap(tester, find.text('Keep raw SMS'));
-      expect(s.keepRaw, isFalse);
+      expect(s.settings.keepRaw, isFalse);
     });
 
     testWidgets('settings: pick a currency (${b.name})', (tester) async {
       addTearDown(() => currency = currencies.first);
-      final s = await pump(tester, (imported(), const SettingsScreen()));
+      final s = await pump(tester, (imported(), Routes.settings()));
       await tester.tap(find.text('₹ INR'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('British pound'));
@@ -445,7 +448,7 @@ void main() {
       expect(find.text('£ GBP'), findsOneWidget); // the row, the sheet gone
       expect(rupees(132640), '£1,326.40');
       currency = currencies.first;
-      expect(Store(s.db).isEmpty, isFalse); // opened again: read back from settings
+      expect(Ledger(s.db).transactions.isEmpty, isFalse); // opened again: read back from settings
       expect(currency.code, 'GBP');
     });
 
@@ -456,7 +459,7 @@ void main() {
         return null;
       });
       addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
-      await pump(tester, (imported(), const AboutScreen()));
+      await pump(tester, (imported(), Routes.about()));
       await tap(tester, find.text('Support me'));
       expect(copied, 'buymeacoffee.com/vasugajjar');
       expect(find.text('Copied buymeacoffee.com/vasugajjar'), findsOneWidget);
@@ -465,8 +468,8 @@ void main() {
     testWidgets('file a payment under two categories (${b.name})', (tester) async {
       final s = imported();
       final bb = named(s, 'BigBasket').id;
-      s.file(bb, groc);
-      await pump(tester, (s, opener((c) => openTxn(c, s.txn(bb)!))));
+      s.transactions.file(bb, groc);
+      await pump(tester, (s, opener((c) => openTxn(c, s.transactions.txn(bb)!))));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       expect(find.text('Edit expense'), findsOneWidget);
@@ -474,7 +477,7 @@ void main() {
       expect(find.text('₹1,326.40 counts in full under each.'), findsOneWidget);
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      expect(s.txn(bb)!.splits, unorderedEquals([(groc, 66320), (home, 66320)]));
+      expect(s.transactions.txn(bb)!.splits, unorderedEquals([(groc, 66320), (home, 66320)]));
       expect(find.text('Changes saved · BigBasket'), findsOneWidget);
 
       await tester.tap(find.text('open')); // both stay picked; the total counts under each, no shares
@@ -486,7 +489,7 @@ void main() {
     testWidgets('payee and note: set when filing, editable after saving (${b.name})', (tester) async {
       final s = imported();
       final chai = named(s, 'Chai Point').id;
-      await pump(tester, (s, opener((c) => openTxn(c, s.txn(chai)!))));
+      await pump(tester, (s, opener((c) => openTxn(c, s.transactions.txn(chai)!))));
       Future<void> open() async {
         await tester.tap(find.text('open'));
         await tester.pumpAndSettle();
@@ -504,8 +507,8 @@ void main() {
       await tap(tester, find.text('Food'));
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      expect((s.txn(chai)!.name, s.txn(chai)!.note, s.txn(chai)!.cat), ('Chai Point Office', 'team chai', food));
-      expect(s.txn(chai)!.tags, {'office'});
+      expect((s.transactions.txn(chai)!.name, s.transactions.txn(chai)!.note, s.transactions.txn(chai)!.cat), ('Chai Point Office', 'team chai', food));
+      expect(s.transactions.txn(chai)!.tags, {'office'});
       expect(find.text('Chai Point Office filed as Food & dining'), findsOneWidget);
 
       await open();
@@ -513,57 +516,57 @@ void main() {
       await tester.enterText(find.byType(InkField).first, 'Chai Point');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      expect((s.txn(chai)!.name, s.txn(chai)!.note), ('Chai Point', 'team chai'));
+      expect((s.transactions.txn(chai)!.name, s.transactions.txn(chai)!.note), ('Chai Point', 'team chai'));
     });
 
     testWidgets("remember files the payee's other pending payments (${b.name})", (tester) async {
       final s = imported();
       final swiggy = [
-        for (final t in s.between(DateTime(2026), DateTime(2027)))
+        for (final t in s.transactions.between(DateTime(2026), DateTime(2027)))
           if (t.name == 'Swiggy') t.id,
       ];
       expect(swiggy, hasLength(3));
-      await pump(tester, (s, opener((c) => openTxn(c, s.txn(swiggy.first)!))));
+      await pump(tester, (s, opener((c) => openTxn(c, s.transactions.txn(swiggy.first)!))));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       await tap(tester, find.text('Food')); // Remember is on
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      expect([for (final id in swiggy) s.txn(id)!.cat], [food, food, food]);
+      expect([for (final id in swiggy) s.transactions.txn(id)!.cat], [food, food, food]);
       expect(find.text('Swiggy filed as Food & dining, with 2 more from them'), findsOneWidget);
     });
 
     testWidgets('not an expense, then back to a spend (${b.name})', (tester) async {
       final s = imported();
       final uber = named(s, 'Uber India').id;
-      await pump(tester, (s, opener((c) => openTxn(c, s.txn(uber)!))));
+      await pump(tester, (s, opener((c) => openTxn(c, s.transactions.txn(uber)!))));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       await tap(tester, find.text('Not an expense'));
-      expect(s.txn(uber)!.status, TxnStatus.ignored);
+      expect(s.transactions.txn(uber)!.status, TxnStatus.ignored);
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       await tap(tester, find.text('Transport'));
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      expect((s.txn(uber)!.status, s.txn(uber)!.cat), (TxnStatus.filed, trans));
+      expect((s.transactions.txn(uber)!.status, s.transactions.txn(uber)!.cat), (TxnStatus.filed, trans));
     });
 
     testWidgets('delete a payment, then undo (${b.name})', (tester) async {
       final s = imported();
       final chai = named(s, 'Chai Point').id;
-      await pump(tester, (s, opener((c) => openTxn(c, s.txn(chai)!))));
+      await pump(tester, (s, opener((c) => openTxn(c, s.transactions.txn(chai)!))));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       await tap(tester, find.text('Delete this payment'));
       await tester.tap(find.text('Delete').last); // the dialog's
       await tester.pumpAndSettle();
-      expect(s.txn(chai), isNull);
+      expect(s.transactions.txn(chai), isNull);
       expect(find.text('Chai Point deleted'), findsOneWidget);
     });
 
     testWidgets('new category from the editor (${b.name})', (tester) async {
-      await pump(tester, (imported(), const CategoriesScreen()));
+      await pump(tester, (imported(), Routes.categories()));
       await tester.tap(find.text('Add'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Pets');
@@ -579,8 +582,8 @@ void main() {
     testWidgets('delete a category, moving its payments (${b.name})', (tester) async {
       final s = imported();
       final chai = named(s, 'Chai Point').id;
-      s.file(chai, food);
-      await pump(tester, (s, const CategoriesScreen()));
+      s.transactions.file(chai, food);
+      await pump(tester, (s, Routes.categories()));
       await tester.tap(find.text('Food & dining'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete'));
@@ -588,12 +591,12 @@ void main() {
       expect(find.text('1 payment and 1 payee rule move to:'), findsOneWidget);
       await tester.tap(find.text('Delete').last); // the dialog's
       await tester.pumpAndSettle();
-      expect((cats.contains(food), s.txn(chai)!.cat), (false, other));
+      expect((cats.contains(food), s.transactions.txn(chai)!.cat), (false, other));
       expect(find.text('Food & dining deleted · moved to Other'), findsOneWidget);
     });
 
     testWidgets('Other has no delete button (${b.name})', (tester) async {
-      await pump(tester, (imported(), const CategoriesScreen()));
+      await pump(tester, (imported(), Routes.categories()));
       await tester.scrollUntilVisible(find.text('Other'), 100);
       await tester.ensureVisible(find.text('Other'));
       await tester.pumpAndSettle();
@@ -605,26 +608,26 @@ void main() {
 
     testWidgets('tags: rename and delete (${b.name})', (tester) async {
       final s = imported();
-      s.file(named(s, 'Chai Point').id, food, tags: {'office'});
-      await pump(tester, (s, const TagsScreen()));
+      s.transactions.file(named(s, 'Chai Point').id, food, tags: {'office'});
+      await pump(tester, (s, Routes.tags()));
       await tester.tap(find.text('#office'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'work');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      expect(s.tagCounts, [('work', 1)]);
+      expect(s.transactions.tagCounts, [('work', 1)]);
       await tester.tap(find.bySemanticsLabel('Delete tag work'));
       await tester.pumpAndSettle();
-      expect(s.tagCounts, isEmpty);
+      expect(s.transactions.tagCounts, isEmpty);
       expect(find.text('No tags yet'), findsOneWidget);
     });
 
     testWidgets('delete all data goes back to onboarding (${b.name})', (tester) async {
-      final s = await pump(tester, (imported(), const AboutScreen()));
+      final s = await pump(tester, (imported(), Routes.about()));
       await tap(tester, find.text('Delete all data')); // last on the page
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
-      expect((s.isEmpty, s.onboarded), (true, false));
+      expect((s.transactions.isEmpty, s.settings.onboarded), (true, false));
       expect(find.text('Get started'), findsOneWidget);
     });
 
@@ -641,7 +644,7 @@ void main() {
       await tap(tester, find.text('Food'));
       await tester.tap(find.text('Save ₹240'));
       await tester.pumpAndSettle();
-      final t = s.between(DateTime(2026), DateTime(2027)).single;
+      final t = s.transactions.between(DateTime(2026), DateTime(2027)).single;
       expect((t.paise, t.status, t.cat, t.source), (24000, TxnStatus.filed, food, 'cash'));
       expect(find.text('₹240 cash added · Food & dining'), findsOneWidget);
     });
@@ -657,14 +660,14 @@ void main() {
       await tap(tester, find.text('Salary'));
       await tester.tap(find.text('Save ₹50,000'));
       await tester.pumpAndSettle();
-      final t = s.between(DateTime(2026), DateTime(2027)).single;
+      final t = s.transactions.between(DateTime(2026), DateTime(2027)).single;
       expect((t.paise, t.status, t.name, t.creditKind), (5000000, TxnStatus.credit, 'Salary', 'income'));
       expect(find.text('₹50,000 in added · Salary'), findsOneWidget);
     });
 
     testWidgets('manual add from one of your accounts (${b.name})', (tester) async {
       final s = await pump(tester, (imported(), opener(addSpend)));
-      final a = s.allAccounts.first;
+      final a = s.accounts.all.first;
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       await amount(tester, '240');
@@ -672,20 +675,20 @@ void main() {
       await tap(tester, find.text('Food'));
       await tester.tap(find.textContaining('Save ₹240'));
       await tester.pumpAndSettle();
-      final t = s.between(DateTime(2026), DateTime(2027)).singleWhere((t) => t.manual);
+      final t = s.transactions.between(DateTime(2026), DateTime(2027)).singleWhere((t) => t.manual);
       expect((t.source, t.acct), ('other', a.label));
     });
 
     testWidgets('edit a typed-in spend: cash to one of your accounts (${b.name})', (tester) async {
-      final s = imported(), a = s.allAccounts.first;
-      final id = s.addManual(paise: 24000, cats: [food], at: now, payee: 'Canteen');
-      await pump(tester, (s, opener((c) => openTxn(c, s.txn(id)!))));
+      final s = imported(), a = s.accounts.all.first;
+      final id = s.transactions.addManual(paise: 24000, cats: [food], at: now, payee: 'Canteen');
+      await pump(tester, (s, opener((c) => openTxn(c, s.transactions.txn(id)!))));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       await tap(tester, find.text(a.label));
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
-      expect((s.txn(id)!.source, s.txn(id)!.acct), ('other', a.label));
+      expect((s.transactions.txn(id)!.source, s.transactions.txn(id)!.acct), ('other', a.label));
     });
 
     testWidgets('manual add on an earlier day (${b.name})', (tester) async {
@@ -704,7 +707,7 @@ void main() {
       await tap(tester, find.text('Food'));
       await tester.tap(find.text('Save ₹240'));
       await tester.pumpAndSettle();
-      expect(s.between(DateTime(2026), DateTime(2027)).single.when, DateTime(2026, 11, 7, 14));
+      expect(s.transactions.between(DateTime(2026), DateTime(2027)).single.when, DateTime(2026, 11, 7, 14));
     });
 
     testWidgets('manual add under two categories (${b.name})', (tester) async {
@@ -716,7 +719,7 @@ void main() {
       await tap(tester, find.text('Transport'));
       await tester.tap(find.text('Save ₹240'));
       await tester.pumpAndSettle();
-      final t = s.between(DateTime(2026), DateTime(2027)).single;
+      final t = s.transactions.between(DateTime(2026), DateTime(2027)).single;
       expect(t.splits, unorderedEquals([(food, 12000), (trans, 12000)]));
     });
   }
